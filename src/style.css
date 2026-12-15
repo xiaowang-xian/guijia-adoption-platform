@@ -388,3 +388,4 @@ label.ck{flex-direction:row;align-items:center;gap:10px}
 .dph img{object-fit:contain;background:var(--paper2)}
 .feature .fph{background-position:center 30%}
 .scard .cov,.article .cov{background-position:center 30%}
+@media (min-width:821px) and (max-width:1024px){.menu{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.menu a{flex:0 0 auto;white-space:nowrap}}
