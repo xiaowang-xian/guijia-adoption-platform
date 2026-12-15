@@ -287,7 +287,7 @@ function initMotion() {
   const loop = () => { rx += (mx - rx) * .18; ry += (my - ry) * .18; dot.style.left = mx + 'px'; dot.style.top = my + 'px'; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   const TILT = '.acard,.mcard,.scard,.feature,.chart', MAG = '.btn,.menu a,.avatar';
-  let tiltEl = null, magEl = null;
+  let tiltEl = null, magEl = null, lastSt = '';
   addEventListener('pointermove', e => {
     mx = e.clientX; my = e.clientY;
     dot.style.left = mx + 'px'; dot.style.top = my + 'px';
@@ -300,11 +300,20 @@ function initMotion() {
     if (m) { const r = m.getBoundingClientRect(); m.style.transform = `translate(${(e.clientX - (r.left + r.width / 2)) * 0.12}px, ${(e.clientY - (r.top + r.height / 2)) * 0.18}px)`; }
     const view = e.target.closest ? e.target.closest('.acard,.scard') : null;
     const hot = e.target.closest ? e.target.closest('a,button,select,input,label.ck') : null;
+    const st = view ? 'view' : hot ? 'hot' : '';
+    if (st !== lastSt) {
+      lastSt = st; const R = ring.style;
+      if (st === 'view') { R.width = R.height = '76px'; R.background = 'var(--green)'; R.borderColor = 'var(--green)'; }
+      else if (st === 'hot') { R.width = R.height = '56px'; R.background = 'rgba(47,158,110,.14)'; R.borderColor = 'var(--accent)'; }
+      else { R.width = R.height = '38px'; R.background = 'transparent'; R.borderColor = 'rgba(18,59,44,.5)'; }
+      ring.querySelector('span').style.opacity = st === 'view' ? 1 : 0;
+      dot.style.opacity = st === 'view' ? 0 : 1;
+    }
     cur.classList.toggle('view', !!view);
     cur.classList.toggle('hot', !!hot && !view);
   }, { passive: true });
-  addEventListener('pointerdown', () => cur.classList.add('down'));
-  addEventListener('pointerup', () => cur.classList.remove('down'));
+  addEventListener('pointerdown', () => { cur.classList.add('down'); ring.style.width = ring.style.height = '28px'; });
+  addEventListener('pointerup', () => { cur.classList.remove('down'); const R = ring.style; const s = lastSt === 'view' ? 76 : lastSt === 'hot' ? 56 : 38; R.width = R.height = s + 'px'; });
   document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl.classList.remove('lit'); } if (magEl) magEl.style.transform = ''; tiltEl = magEl = null; });
   addEventListener('click', e => {
     const b = e.target.closest ? e.target.closest('.btn') : null; if (!b) return;
