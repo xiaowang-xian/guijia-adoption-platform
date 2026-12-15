@@ -272,6 +272,7 @@ tbody tr{transition:.15s}tbody tr:hover{background:var(--paper2)}
 #cur{position:fixed;left:0;top:0;z-index:999;pointer-events:none}
 #cur .dot{position:fixed;width:6px;height:6px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%)}
 #cur .ring{position:fixed;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(18,59,44,.5);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center}
+#cur .ring::before{content:none}
 #cur .ring span{font-size:11px;color:var(--paper);opacity:0;letter-spacing:2px}
 #cur.hot .ring{width:56px;height:56px;background:rgba(47,158,110,.14);border-color:var(--accent)}
 #cur.view .ring{width:76px;height:76px;background:var(--green);border-color:var(--green)}
