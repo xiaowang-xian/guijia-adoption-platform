@@ -290,8 +290,10 @@ function initMotion() {
   let tiltEl = null, magEl = null;
   addEventListener('pointermove', e => {
     mx = e.clientX; my = e.clientY;
+    dot.style.left = mx + 'px'; dot.style.top = my + 'px';
+    if (document.hidden) { ring.style.left = mx + 'px'; ring.style.top = my + 'px'; }
     const t = e.target.closest ? e.target.closest(TILT) : null;
-    if (t !== tiltEl) { if (tiltEl) tiltEl.style.transform = ''; tiltEl = t; }
+    if (t !== tiltEl) { if (tiltEl) { tiltEl.style.transform = ''; tiltEl.classList.remove('lit'); } tiltEl = t; if (t) t.classList.add('lit'); }
     if (t) { const r = t.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height; t.style.setProperty('--gx', (px * 100) + '%'); t.style.setProperty('--gy', (py * 100) + '%'); t.style.transform = `perspective(900px) rotateX(${(0.5 - py) * 5}deg) rotateY(${(px - 0.5) * 7}deg) translateY(-4px)`; }
     const m = e.target.closest ? e.target.closest(MAG) : null;
     if (m !== magEl) { if (magEl) magEl.style.transform = ''; magEl = m; }
@@ -303,7 +305,7 @@ function initMotion() {
   }, { passive: true });
   addEventListener('pointerdown', () => cur.classList.add('down'));
   addEventListener('pointerup', () => cur.classList.remove('down'));
-  document.addEventListener('pointerleave', () => { if (tiltEl) tiltEl.style.transform = ''; if (magEl) magEl.style.transform = ''; tiltEl = magEl = null; });
+  document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl.classList.remove('lit'); } if (magEl) magEl.style.transform = ''; tiltEl = magEl = null; });
   addEventListener('click', e => {
     const b = e.target.closest ? e.target.closest('.btn') : null; if (!b) return;
     const r = b.getBoundingClientRect(); const s = document.createElement('span'); s.className = 'ripple';
