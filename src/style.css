@@ -379,3 +379,12 @@ label.ck{flex-direction:row;align-items:center;gap:10px}
 .emptyx svg{display:block;margin:0 auto 14px;opacity:.7}
 .emptyx b{display:block;color:var(--green);font-family:var(--serif);font-size:17px;margin-bottom:6px}
 @media (max-width:820px){.bento{grid-template-columns:1fr 1fr}.bento .b.big{grid-column:span 2}.sbtn span{display:none}#toasts{left:16px;right:16px;max-width:none}}
+
+/* 完整显示动物照片：方形相框 + contain，不裁头 */
+.acard .ph{height:auto;aspect-ratio:1/1;background:var(--paper2)}
+.acard .ph img{object-fit:contain}
+.acard:hover .ph img{transform:scale(1.03)}
+.acard .ph::after{content:none}
+.dph img{object-fit:contain;background:var(--paper2)}
+.feature .fph{background-position:center 30%}
+.scard .cov,.article .cov{background-position:center 30%}
