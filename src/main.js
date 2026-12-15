@@ -272,6 +272,7 @@ function parseHash() {
 }
 export async function mount(el) {
   root = el;
+  el.style.setProperty('visibility', 'visible', 'important');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   el.innerHTML = '<div class="boot"><div class="spin"></div>正在连接平台…</div>';
   const resp = await fetch('./_tiana/session', { credentials: 'same-origin', cache: 'no-store' });
