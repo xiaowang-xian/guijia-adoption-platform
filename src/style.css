@@ -264,3 +264,27 @@ tbody tr{transition:.15s}tbody tr:hover{background:var(--paper2)}
   .foot{margin:44px -16px 0;padding:36px 16px 26px}
   .foot .fin{flex-direction:column;gap:22px}
 }
+
+/* ===== motion layer: 自定义光标 / 磁吸 / 3D tilt+glare / 下划线 / 波纹 ===== */
+@media (pointer:fine){
+  body.cur-on, body.cur-on a, body.cur-on button, body.cur-on select, body.cur-on input, body.cur-on label{cursor:none}
+}
+#cur{position:fixed;left:0;top:0;z-index:999;pointer-events:none}
+#cur .dot{position:fixed;width:6px;height:6px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);transition:opacity .2s}
+#cur .ring{position:fixed;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(18,59,44,.5);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;transition:width .25s cubic-bezier(.2,.8,.2,1),height .25s cubic-bezier(.2,.8,.2,1),background .25s,border-color .25s}
+#cur .ring span{font-size:11px;color:var(--paper);opacity:0;transition:opacity .2s;letter-spacing:2px}
+#cur.hot .ring{width:56px;height:56px;background:rgba(47,158,110,.14);border-color:var(--accent)}
+#cur.view .ring{width:76px;height:76px;background:var(--green);border-color:var(--green)}
+#cur.view .ring span{opacity:1}
+#cur.view .dot{opacity:0}
+#cur.down .ring{width:28px;height:28px}
+.mcard,.scard,.feature,.chart{position:relative;overflow:hidden}
+.glare{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(240px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.30),transparent 65%);z-index:3;border-radius:inherit}
+.acard:hover .glare,.mcard:hover .glare,.scard:hover .glare,.feature:hover .glare,.chart:hover .glare{opacity:1}
+.menu a:not(.on)::after{content:"";position:absolute;left:14px;right:14px;bottom:4px;height:2px;background:var(--accent);border-radius:2px;transform:scaleX(0);transform-origin:left;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.menu a:not(.on):hover::after{transform:scaleX(1)}
+.marquee:hover .track{animation-play-state:paused}
+.btn{position:relative;overflow:hidden}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:translate(-50%,-50%) scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

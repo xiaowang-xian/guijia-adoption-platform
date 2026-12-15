@@ -231,6 +231,7 @@ function render() {
       const r = el.getBoundingClientRect();
       if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); else io.observe(el);
     });
+    v.querySelectorAll('.grid .reveal,.mgrid .reveal,.sci .reveal,.steps .reveal').forEach((el, i) => { el.style.transitionDelay = (i % 8) * 55 + 'ms'; });
   };
   fx(); setTimeout(fx, 400);
   if (S._lastRoute !== S.route) { window.scrollTo({ top: 0 }); S._lastRoute = S.route; }
@@ -238,6 +239,7 @@ function render() {
 function countUp(el, t) { const dec = String(t).includes('.') ? 1 : 0; el.textContent = t.toFixed(dec); if (document.hidden) return; const t0 = performance.now(); const step = n => { const k = Math.min(1, (n - t0) / 950); const e = 1 - Math.pow(1 - k, 3); el.textContent = (t * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 const $ = id => document.getElementById(id); const val = id => $(id)?.value ?? ''; const ck = id => $(id)?.checked ? 1 : 0;
 function bind() {
+  document.querySelectorAll('.acard,.mcard,.scard,.feature,.chart').forEach(c => { if (!c.querySelector(':scope > .glare')) c.insertAdjacentHTML('beforeend', '<i class="glare"></i>'); });
   const on = (s, ev, fn) => document.querySelectorAll(s).forEach(el => el.addEventListener(ev, fn));
   on('#fSpecies', 'change', e => { S.filter.species = e.target.value; loadAnimals().then(render); });
   on('#fCity', 'change', e => { S.filter.city = e.target.value; loadAnimals().then(render); });
@@ -274,6 +276,42 @@ function parseHash() {
   if (r === 'article' && id) { S.route = 'article'; one('SELECT * FROM article WHERE id=?', [+id]).then(a => { S.article = a; render(); }); return; }
   go(VIEWS[r] ? r : 'home');
 }
+function initMotion() {
+  if (!matchMedia('(pointer:fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.body.classList.add('cur-on');
+  const cur = document.createElement('div'); cur.id = 'cur';
+  cur.innerHTML = '<i class="dot"></i><i class="ring"><span>查看</span></i>';
+  document.body.appendChild(cur);
+  const dot = cur.querySelector('.dot'), ring = cur.querySelector('.ring');
+  let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my;
+  const loop = () => { rx += (mx - rx) * .18; ry += (my - ry) * .18; dot.style.left = mx + 'px'; dot.style.top = my + 'px'; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  const TILT = '.acard,.mcard,.scard,.feature,.chart', MAG = '.btn,.menu a,.avatar';
+  let tiltEl = null, magEl = null;
+  addEventListener('pointermove', e => {
+    mx = e.clientX; my = e.clientY;
+    const t = e.target.closest ? e.target.closest(TILT) : null;
+    if (t !== tiltEl) { if (tiltEl) tiltEl.style.transform = ''; tiltEl = t; }
+    if (t) { const r = t.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height; t.style.setProperty('--gx', (px * 100) + '%'); t.style.setProperty('--gy', (py * 100) + '%'); t.style.transform = `perspective(900px) rotateX(${(0.5 - py) * 5}deg) rotateY(${(px - 0.5) * 7}deg) translateY(-4px)`; }
+    const m = e.target.closest ? e.target.closest(MAG) : null;
+    if (m !== magEl) { if (magEl) magEl.style.transform = ''; magEl = m; }
+    if (m) { const r = m.getBoundingClientRect(); m.style.transform = `translate(${(e.clientX - (r.left + r.width / 2)) * 0.12}px, ${(e.clientY - (r.top + r.height / 2)) * 0.18}px)`; }
+    const view = e.target.closest ? e.target.closest('.acard,.scard') : null;
+    const hot = e.target.closest ? e.target.closest('a,button,select,input,label.ck') : null;
+    cur.classList.toggle('view', !!view);
+    cur.classList.toggle('hot', !!hot && !view);
+  }, { passive: true });
+  addEventListener('pointerdown', () => cur.classList.add('down'));
+  addEventListener('pointerup', () => cur.classList.remove('down'));
+  document.addEventListener('pointerleave', () => { if (tiltEl) tiltEl.style.transform = ''; if (magEl) magEl.style.transform = ''; tiltEl = magEl = null; });
+  addEventListener('click', e => {
+    const b = e.target.closest ? e.target.closest('.btn') : null; if (!b) return;
+    const r = b.getBoundingClientRect(); const s = document.createElement('span'); s.className = 'ripple';
+    const d = Math.max(r.width, r.height) * 2; s.style.width = s.style.height = d + 'px';
+    s.style.left = (e.clientX - r.left) + 'px'; s.style.top = (e.clientY - r.top) + 'px';
+    b.appendChild(s); setTimeout(() => s.remove(), 650);
+  });
+}
 export async function mount(el) {
   root = el;
   el.style.setProperty('visibility', 'visible', 'important');
@@ -288,4 +326,5 @@ export async function mount(el) {
   parseHash();
   const hideBoot = () => { const s = document.getElementById('tiana-startup'); if (s) s.remove(); };
   hideBoot(); setTimeout(hideBoot, 300); setTimeout(hideBoot, 1200);
+  initMotion();
 }
