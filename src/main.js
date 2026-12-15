@@ -223,15 +223,19 @@ function render() {
   v.innerHTML = (VIEWS[S.route] || vHome)();
   v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   bind();
-  requestAnimationFrame(() => {
+  const fx = () => {
     v.querySelectorAll('[data-count]').forEach(el => countUp(el, parseFloat(el.dataset.count)));
-    v.querySelectorAll('.bar i').forEach(el => { const w = el.dataset.w; el.style.width = '0%'; requestAnimationFrame(() => { el.style.width = w + '%'; }); });
+    v.querySelectorAll('.bar i').forEach(el => { el.style.width = (el.dataset.w || 0) + '%'; });
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .1 });
-    v.querySelectorAll('.reveal').forEach(el => io.observe(el));
-  });
+    v.querySelectorAll('.reveal').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); else io.observe(el);
+    });
+  };
+  fx(); setTimeout(fx, 400);
   if (S._lastRoute !== S.route) { window.scrollTo({ top: 0 }); S._lastRoute = S.route; }
 }
-function countUp(el, t) { const dec = String(t).includes('.') ? 1 : 0; const t0 = performance.now(); const step = n => { const k = Math.min(1, (n - t0) / 950); const e = 1 - Math.pow(1 - k, 3); el.textContent = (t * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+function countUp(el, t) { const dec = String(t).includes('.') ? 1 : 0; if (document.hidden) { el.textContent = t.toFixed(dec); return; } const t0 = performance.now(); const step = n => { const k = Math.min(1, (n - t0) / 950); const e = 1 - Math.pow(1 - k, 3); el.textContent = (t * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 const $ = id => document.getElementById(id); const val = id => $(id)?.value ?? ''; const ck = id => $(id)?.checked ? 1 : 0;
 function bind() {
   const on = (s, ev, fn) => document.querySelectorAll(s).forEach(el => el.addEventListener(ev, fn));
@@ -280,7 +284,7 @@ export async function mount(el) {
   session = await resp.json();
   await initDb(); await ensureUser();
   window.addEventListener('hashchange', parseHash);
-  window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } }, { passive: true });
+  window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); }); }, { passive: true });
   parseHash();
   const hideBoot = () => { const s = document.getElementById('tiana-startup'); if (s) s.remove(); };
   hideBoot(); setTimeout(hideBoot, 300); setTimeout(hideBoot, 1200);
