@@ -235,7 +235,7 @@ function render() {
   fx(); setTimeout(fx, 400);
   if (S._lastRoute !== S.route) { window.scrollTo({ top: 0 }); S._lastRoute = S.route; }
 }
-function countUp(el, t) { const dec = String(t).includes('.') ? 1 : 0; if (document.hidden) { el.textContent = t.toFixed(dec); return; } const t0 = performance.now(); const step = n => { const k = Math.min(1, (n - t0) / 950); const e = 1 - Math.pow(1 - k, 3); el.textContent = (t * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+function countUp(el, t) { const dec = String(t).includes('.') ? 1 : 0; el.textContent = t.toFixed(dec); if (document.hidden) return; const t0 = performance.now(); const step = n => { const k = Math.min(1, (n - t0) / 950); const e = 1 - Math.pow(1 - k, 3); el.textContent = (t * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 const $ = id => document.getElementById(id); const val = id => $(id)?.value ?? ''; const ck = id => $(id)?.checked ? 1 : 0;
 function bind() {
   const on = (s, ev, fn) => document.querySelectorAll(s).forEach(el => el.addEventListener(ev, fn));
