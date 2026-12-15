@@ -281,4 +281,6 @@ export async function mount(el) {
   window.addEventListener('hashchange', parseHash);
   window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } }, { passive: true });
   parseHash();
+  const hideBoot = () => { const s = document.getElementById('tiana-startup'); if (s) s.remove(); };
+  hideBoot(); setTimeout(hideBoot, 300); setTimeout(hideBoot, 1200);
 }
