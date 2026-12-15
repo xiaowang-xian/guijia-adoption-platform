@@ -303,6 +303,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:998;op
 .menu a,.menu a.on{border-radius:8px}
 .acard,.scard,.mcard,.panel,.chart{border-radius:var(--r)}
 .feature{border-radius:18px}
+.feature .fbd>.tag{align-self:flex-start}
+.feature .fbd>.idx{display:block;margin-bottom:10px;color:var(--amber);font-size:11px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .top{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .top.hide{transform:translateY(-100%)}
