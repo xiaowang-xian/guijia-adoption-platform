@@ -325,7 +325,7 @@ function vHome() {
   <section class="sec"><div class="sechead"><div><span class="idx">05 / FAQ</span><h2>领养前必读</h2></div></div>${faq()}</section>
   <section class="sec"><div class="sechead"><div><span class="idx">06 / NEWS</span><h2>公益资讯</h2></div><a class="btn ghost sm" href="#/news">更多资讯</a></div>${newsList()}</section>
   <section class="sec filmsec"><div class="sechead"><div><span class="idx">07 / FILM</span><h2>领养故事影片</h2></div><div class="filmswitch">${['01 相遇', '02 陪伴', '03 回家'].map((t, i) => `<button class="fsw ${i === 0 ? 'on' : ''}" data-film="${i}">${t}</button>`).join('')}</div></div>
-  <div class="filmplayer"><video id="filmvideo" muted playsinline preload="metadata" controls src="assets/film.mp4" poster="${ph('animals/a01.jpg')}"></video><button class="playbig" data-play aria-label="播放影片"><i><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i></button></div>
+  <div class="filmplayer"><video id="filmvideo" muted playsinline preload="metadata" controls src="assets/film.mp4" poster="${ph('animals/a05.jpg')}"></video><button class="playbig" data-play aria-label="播放影片"><i><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i></button></div>
   <div class="filmnote"><img src="${EMO('sparkles')}" width="18" height="18" alt=""><span data-filmcap>${FILM_CAPS[0]}</span><span class="fnhint">点击画面播放 · 右上切换影片</span></div></section>`;
 }
 function vAnimals() {
@@ -440,6 +440,7 @@ function confetti() {
 }
 /* 滚轮驱动影片：有 film.mp4 时 scrub 视频 currentTime，否则用真实照片帧兜底 */
 const FILM_CAPS = ['它曾在街头流浪，直到一束暖光照进来。', '窗台边的陪伴，从一次轻挠开始。', '黄昏的公园里，它扑进了家人的怀里。'];
+const FILM_POSTERS = ['animals/a05.jpg', 'animals/a14.jpg', 'animals/a08.jpg'];
 function initFilm() {
   const sec = document.querySelector('.filmsec'); if (!sec) return;
   const v = sec.querySelector('video'); const play = sec.querySelector('[data-play]'); const cap = sec.querySelector('[data-filmcap]');
@@ -450,7 +451,7 @@ function initFilm() {
   v.addEventListener('click', () => { if (v.paused) v.play(); });
   sec.querySelectorAll('.fsw').forEach((b, i) => b.onclick = () => {
     sec.querySelectorAll('.fsw').forEach((x, k) => x.classList.toggle('on', k === i));
-    v.src = 'assets/' + FILES[i]; v.pause(); sync(); if (cap) cap.textContent = FILM_CAPS[i];
+    v.pause(); v.poster = 'assets/' + FILM_POSTERS[i]; v.src = 'assets/' + FILES[i]; sync(); if (cap) cap.textContent = FILM_CAPS[i];
   });
   sync();
 }
