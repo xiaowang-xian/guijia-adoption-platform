@@ -627,7 +627,7 @@ html[data-theme="light"]{--paper:#F3F4F2;--paper2:#E9EBE7;--card:#FCFDFB;--line:
 .cmpmin.on{font-weight:700}
 
 /* ===== 对比悬浮栏 ===== */
-.cmpdock{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:10px 12px 10px 14px;background:rgba(18,59,44,.96);color:var(--paper);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 22px 50px rgba(16,22,19,.34);backdrop-filter:blur(14px)}
+.cmpdock{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:10px 12px 10px 14px;background:rgba(18,59,44,.96);color:var(--paper);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 22px 50px rgba(16,22,19,.34);backdrop-filter:blur(14px)}
 .cmpitems{display:flex;gap:7px;flex-wrap:wrap;max-width:56vw}
 .cmpchip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:999px;padding:3px 8px 3px 4px;font-size:12px;white-space:nowrap}
 .cmpchip img,.cmpchip .paw{width:24px;height:24px;border-radius:50%;object-fit:cover;background:var(--paper2)}
