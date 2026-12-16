@@ -468,6 +468,8 @@ html[data-theme="light"]{--paper:#F3F4F2;--paper2:#E9EBE7;--card:#FCFDFB;--line:
 .filmscrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.05) 40%,rgba(0,0,0,.65))}
 .filmcap{position:absolute;left:0;right:0;bottom:8vh;padding:0 8vw;color:#F2EFE6;z-index:3}
 .filmcap .idx{color:var(--accent2);font-size:11px;letter-spacing:2px}
+.filmcap h2{color:#F2EFE6}
+.filmcap .idx{color:#9FE8C6}
 .filmcap h2{font-family:var(--serif);font-size:clamp(26px,4.5vw,52px);margin:10px 0 18px;font-weight:900}
 .filmbar{height:2px;background:rgba(242,239,230,.25);max-width:420px}
 .filmbar i{display:block;height:100%;width:0;background:var(--accent2)}
