@@ -51,6 +51,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const tags = a => { try { return JSON.parse(a.tags || '[]'); } catch { return []; } };
 const ph = p => p ? 'assets/' + p : '';
 let toastBox = null;
+const PAW = '<svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="6.6" cy="8.2" rx="2.3" ry="3"/><ellipse cx="12" cy="6.4" rx="2.3" ry="3"/><ellipse cx="17.4" cy="8.2" rx="2.3" ry="3"/><path d="M12 11c-3.6 0-6.6 2.7-6.6 5.5 0 1.8 1.4 3 3.2 3 1.2 0 2.2-.5 3.4-.5s2.2.5 3.4.5c1.8 0 3.2-1.2 3.2-3C18.6 13.7 15.6 11 12 11z"/></svg>';
+const HEART = '<svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
 function toast(m, k = 'ok', desc) {
   if (!toastBox) { toastBox = document.createElement('div'); toastBox.id = 'toasts'; document.body.appendChild(toastBox); }
   const el = document.createElement('div'); el.className = 'tst ' + k;
@@ -202,7 +204,9 @@ function shell() {
   <div><h5>导航</h5><a href="#/animals">待领养动物</a><a href="#/science">科普知识库</a><a href="#/match">智能匹配</a><a href="#/leads">求助线索</a></div>
   <div><h5>数据来源</h5><a href="https://www.cawabj.cn/adopt" target="_blank">首都爱护动物协会</a><a href="https://www.petfinder.com/" target="_blank">Petfinder</a><p>真实领养档案与照片经授权展示</p></div>
   <div><h5>原则</h5><p>领养代替购买</p><p>绝育代替扑杀</p><p>理性领养 · 负责到底</p></div></div>
-  <div class="copy">© 2026 归家领养匹配平台 · 数据存于 Tiana SQLite · 设计参照 Awwwards 编辑排版规范</div></footer>`;
+  <div class="copy">© 2026 归家领养匹配平台 · 数据存于 Tiana SQLite · 设计参照 Awwwards 编辑排版规范</div></footer>
+  <button class="petpill" data-pet aria-label="云吸一口">${PAW}<span>云吸一口</span><i data-petn>0</i></button>
+  <button class="totop" data-totop aria-label="回到顶部"><svg class="ring" viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="17"/><circle class="tp" cx="20" cy="20" r="17"/></svg>${PAW}</button>`;
 }
 function vHome() {
   const feat = S.all.find(a => a.status === 'available' && a.photo) || S.all[0];
@@ -210,6 +214,7 @@ function vHome() {
   const slides = S.all.filter(a => a.photo && a.status === 'available').slice(0, 5);
   if (!slides.length && hero) slides.push(hero);
   return `<section class="hero"><div class="slides">${slides.map((s, i) => `<div class="slide ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(s.photo)}')"></div>`).join('')}</div><div class="scrim"></div>
+  <div class="herofloat" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<span class="hf" style="--d:${(i * 1.6).toFixed(1)}s;--x:${6 + i * 11}%">${i % 2 ? PAW : HEART}</span>`).join('')}</div>
   <div class="in"><span class="kicker">ADOPT · DON'T SHOP — VOL.07</span><h1>给流浪的它，<br>一个<em>家</em>。</h1>
   <p>真实救助档案 · 七维加权智能匹配 · 先审后发全程可追溯。我们用设计与算法，让每一次领养都透明、高效、有温度。</p>
   <div class="hercta"><a class="btn light" href="#/animals">浏览待领养</a><a class="btn ghost" style="color:#F6F2EA;border-color:#F6F2EA" href="#/match">智能匹配</a></div>
@@ -237,10 +242,11 @@ function vHome() {
   <section class="sec"><div class="sechead"><div><span class="idx">05 / FAQ</span><h2>领养前必读</h2></div></div>${faq()}</section>
   <section class="sec"><div class="sechead"><div><span class="idx">06 / NEWS</span><h2>公益资讯</h2></div><a class="btn ghost sm" href="#/news">更多资讯</a></div>${newsList()}</section>
   <section class="film"><div class="filmsticky">
-  <video muted playsinline preload="auto" src="assets/film.mp4"></video>
+  ${['film.mp4', 'film2.mp4', 'film3.mp4'].map((f, i) => `<video class="fv ${i === 0 ? 'on' : ''}" data-fv="${i}" muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}" src="assets/${f}"></video>`).join('')}
   <div class="filmframes">${S.all.filter(a => a.photo).slice(0, 5).map((a, i) => `<div class="ff ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(a.photo)}')"></div>`).join('')}</div>
   <div class="filmscrim"></div>
-  <div class="filmcap"><span class="idx">07 / SCROLL FILM · 随滚动播放</span><h2 data-cap>${FILM_CAPS[0]}</h2><div class="filmbar"><i></i></div></div>
+  <div class="filmswitch">${['01 相遇', '02 陪伴', '03 回家'].map((t, i) => `<button class="fsw ${i === 0 ? 'on' : ''}" data-film="${i}">${t}</button>`).join('')}</div>
+  <div class="filmcap"><span class="idx">07 / SCROLL FILM · 随滚动播放 · 可切换</span><h2 data-cap>${FILM_CAPS[0]}</h2><div class="filmbar"><i></i></div></div>
   </div></section>`;
 }
 function vAnimals() {
@@ -357,17 +363,37 @@ function confetti() {
 const FILM_CAPS = ['它曾在街头流浪。', '一次领养，改变两条生命。', '现在，轮到你了。'];
 function initFilm() {
   const film = document.querySelector('.film'); if (!film) return;
-  const video = film.querySelector('video'); const frames = [...film.querySelectorAll('.ff')];
+  const videos = [...film.querySelectorAll('.fv')]; const frames = [...film.querySelectorAll('.ff')];
+  const framesBox = film.querySelector('.filmframes');
   const cap = film.querySelector('[data-cap]'); const bar = film.querySelector('.filmbar i');
-  if (video) { video.addEventListener('loadeddata', () => { video.classList.add('ready'); film.querySelector('.filmframes').style.display = 'none'; }); video.addEventListener('error', () => { video.style.display = 'none'; }); }
+  let active = 0;
+  const ok = v => v && !v.dataset.bad && v.readyState >= 1 && v.duration;
+  const showFrames = () => { if (framesBox) framesBox.style.display = ''; };
+  const hideFrames = () => { if (framesBox) framesBox.style.display = 'none'; };
+  videos.forEach((v, i) => {
+    v.addEventListener('loadeddata', () => { if (i === active) { v.classList.add('ready'); hideFrames(); } });
+    v.addEventListener('error', () => { v.dataset.bad = '1'; v.classList.remove('ready'); if (i === active) showFrames(); });
+  });
   const scrub = () => {
     const rect = film.getBoundingClientRect(); const total = film.offsetHeight - innerHeight; if (total <= 0) return;
     const p = Math.min(1, Math.max(0, -rect.top / total));
-    if (video && video.readyState >= 1 && video.duration) { video.currentTime = p * video.duration; }
-    else if (frames.length) { const idx = Math.min(frames.length - 1, Math.floor(p * frames.length)); frames.forEach((f, k) => f.classList.toggle('on', k === idx)); }
+    const v = videos[active];
+    if (ok(v)) { v.currentTime = p * v.duration; hideFrames(); }
+    else if (frames.length) { showFrames(); const idx = Math.min(frames.length - 1, Math.floor(p * frames.length)); frames.forEach((f, k) => f.classList.toggle('on', k === idx)); }
     if (cap) cap.textContent = FILM_CAPS[Math.min(2, Math.floor(p * 3))];
     if (bar) bar.style.width = (p * 100) + '%';
   };
+  const setFilm = i => {
+    active = i;
+    videos.forEach((v, k) => {
+      v.classList.toggle('on', k === i);
+      if (k === i) { v.preload = 'auto'; if (ok(v)) { v.classList.add('ready'); hideFrames(); } else { v.classList.remove('ready'); showFrames(); v.load(); } }
+      else v.classList.remove('ready');
+    });
+    film.querySelectorAll('.fsw').forEach((b, k) => b.classList.toggle('on', k === i));
+    scrub();
+  };
+  film.querySelectorAll('.fsw').forEach(b => b.addEventListener('click', () => setFilm(+b.dataset.film)));
   window.__filmScrub = scrub; scrub();
 }
 function render() {
@@ -376,6 +402,7 @@ function render() {
   v.innerHTML = (VIEWS[S.route] || vHome)();
   v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   bind();
+  initFun();
   const fx = () => {
     v.querySelectorAll('[data-count]').forEach(el => countUp(el, parseFloat(el.dataset.count)));
     v.querySelectorAll('.bar i').forEach(el => { el.style.width = (el.dataset.w || 0) + '%'; });
@@ -433,6 +460,38 @@ function parseHash() {
   if (r === 'animal' && id) { S.route = 'animal'; one('SELECT * FROM animal WHERE id=?', [+id]).then(a => { S.detail = a; render(); }); return; }
   if (r === 'article' && id) { S.route = 'article'; one('SELECT * FROM article WHERE id=?', [+id]).then(a => { S.article = a; render(); }); return; }
   go(VIEWS[r] ? r : 'home');
+}
+/* 趣味组件：点击爪印盖章 / 云吸计数 / 圆形进度回顶 */
+function initFun() {
+  const fine = matchMedia('(pointer:fine)').matches;
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pet = document.querySelector('[data-pet]');
+  if (pet) {
+    const nn = pet.querySelector('[data-petn]'); if (nn) nn.textContent = localStorage.getItem('petn') || 0;
+    pet.onclick = () => {
+      const n = +(localStorage.getItem('petn') || 0) + 1; localStorage.setItem('petn', n);
+      if (nn) nn.textContent = n;
+      pet.classList.remove('pop'); void pet.offsetWidth; pet.classList.add('pop');
+      const r = pet.getBoundingClientRect();
+      for (let i = 0; i < 6; i++) { const b = document.createElement('span'); b.className = 'pawburst'; b.innerHTML = PAW; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = r.top + 'px'; b.style.setProperty('--dx', (Math.random() * 140 - 70) + 'px'); b.style.setProperty('--dy', (-50 - Math.random() * 90) + 'px'); document.body.appendChild(b); setTimeout(() => b.remove(), 950); }
+      toast('云吸 +1，它收到你的温柔了');
+    };
+  }
+  const tt = document.querySelector('[data-totop]');
+  if (tt) tt.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (window.__funBound) return; window.__funBound = 1;
+  if (fine && !rm) document.addEventListener('pointerdown', e => {
+    if (e.target.closest('button,a,input,textarea,select')) return;
+    const s = document.createElement('span'); s.className = 'pawstamp'; s.innerHTML = PAW;
+    s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px';
+    document.body.appendChild(s); setTimeout(() => s.remove(), 850);
+  }, { passive: true });
+  window.addEventListener('scroll', () => {
+    const t = document.querySelector('.totop'); if (!t) return;
+    const h = document.documentElement; const p = h.scrollTop / ((h.scrollHeight - h.clientHeight) || 1);
+    t.classList.toggle('show', h.scrollTop > 400);
+    const c = t.querySelector('.tp'); if (c) { const C = 2 * Math.PI * 17; c.style.strokeDasharray = C; c.style.strokeDashoffset = C * (1 - p); }
+  }, { passive: true });
 }
 function initMotion() {
   if (!matchMedia('(pointer:fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
