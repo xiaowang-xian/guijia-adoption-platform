@@ -459,7 +459,7 @@ const mobileNav = () => {
   const items = role === 'citizen'
     ? [['home', '首页', 'home'], ['animals', '领养', 'grid'], ['match', '匹配', 'paw'], ['myapps', '申请', 'doc'], ['profile', '我的', 'user']]
     : [['home', '首页', 'home'], ['animals', '动物', 'grid'], ['orgapps', '申请', 'doc'], ['organimal', '发布', 'brief'], ['stats', '看板', 'chart']];
-  return `<nav class="mtab" aria-label="移动端主导航">${items.map(([r, t, i]) => `<a href="#/${r}" class="${S.route === r ? 'on' : ''}">${ic(i, 20)}<span>${t}</span></a>`).join('')}</nav>`;
+  return `<nav class="mtab" aria-label="移动端主导航">${items.map(([r, t, i]) => `<a href="#/${r}" class="${S.route === r ? 'on' : ''}" ${S.route === r ? 'aria-current="page"' : ''}>${ic(i, 20)}<span>${t}</span></a>`).join('')}</nav>`;
 };
 const ring = t => `<div class="ring" style="--p:${t}"><span class="num" data-count="${t}">0</span></div>`;
 const bars = d => `<div class="dims">${d.map(x => `<div class="dim"><span class="dl">${x.label}</span><span class="bar"><i data-w="${x.score}"></i></span><span class="dv">${x.score}</span></div>`).join('')}</div>`;
@@ -488,11 +488,39 @@ function shell() {
   <div class="whobox">${S.uid ? `<button class="who" data-who aria-label="账号菜单"><span class="avatar">${faceSVG(S.avatar, 30)}</span><span class="nick">${esc(S.nickname)}<em>${ROLE_NAME[vr()] || '市民'}</em></span></button>${S.amenu ? `<div class="amenu"><div class="acur">${faceSVG(S.avatar, 26)}<span>${esc(S.nickname)}<em>${ROLE_NAME[S.role] || '市民'}</em></span></div>${S.accounts.filter(a => a.user_id !== S.uid).map(a => `<button class="accrow" data-acc="${esc(a.user_id)}">${faceSVG(a.avatar, 24)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}</em></span></button>`).join('')}<button class="accrow" data-newacc>${ic('paw', 16)}<span>登录 / 注册其他账号</span></button><button class="accrow out" data-logout>${ic('x', 16)}<span>退出登录</span></button></div>` : ''}` : `<button class="btn sm" data-login>${ic('paw', 14)} 登录 / 注册</button>`}</div></div></header>
   <main class="wrap" id="view"></main>
   ${mobileNav()}
-  <footer class="foot"><div class="fin"><div><h5><img class="foot-logo" src="assets/logo.png" width="24" height="24" alt="">归家 · 领养匹配平台</h5><p>让每一个等待的生命，都被温柔以待。</p><p>毕业设计 · 商业化演示版</p></div>
-  <div><h5>导航</h5><a href="#/animals">待领养动物</a><a href="#/science">科普知识库</a><a href="#/match">智能匹配</a><a href="#/leads">求助线索</a></div>
-  <div><h5>数据来源</h5><a href="https://www.cawabj.cn/adopt" target="_blank">首都爱护动物协会</a><a href="https://www.petfinder.com/" target="_blank">Petfinder</a><p>真实领养档案与照片经授权展示</p></div>
-  <div><h5>原则</h5><p>领养代替购买</p><p>绝育代替扑杀</p><p>理性领养 · 负责到底</p></div></div>
-  <div class="copy">© 2026 归家领养匹配平台 · 数据存于 Tiana SQLite · 设计参照 Awwwards 编辑排版规范</div></footer>
+  <footer class="foot">
+    <div class="fin">
+      <section class="fbrand">
+        <a class="flogo" href="#/home" aria-label="返回归家首页"><img class="foot-logo" src="assets/logo.png" width="34" height="34" alt=""><span><b>归家</b><em>领养匹配平台</em></span></a>
+        <p class="ftagline">让每一个等待的生命，都被温柔以待。</p>
+        <div class="fpills"><span>真实档案</span><span>七维匹配</span><span>申请可追踪</span></div>
+        <p class="fnote">毕业设计与商业化流程演示。公开救助资料仅用于课程设计与算法验证；机构、审核和申请流转数据为演示数据。</p>
+      </section>
+      <nav class="fcol" aria-label="平台导航">
+        <h5>探索平台</h5>
+        <a class="flink" href="#/animals"><span>待领养动物</span>${ic('arrow', 13)}</a>
+        <a class="flink" href="#/science"><span>科普知识库</span>${ic('arrow', 13)}</a>
+        <a class="flink" href="#/match"><span>智能匹配</span>${ic('arrow', 13)}</a>
+        <a class="flink" href="#/leads"><span>求助线索</span>${ic('arrow', 13)}</a>
+      </nav>
+      <section class="fcol fsources">
+        <h5>数据与参考来源</h5>
+        <a class="fsrc" href="https://www.cawabj.cn/adopt" target="_blank" rel="noreferrer"><b>首都爱护动物协会</b><em>公开领养档案与救助信息</em><i>↗</i></a>
+        <a class="fsrc" href="https://www.petfinder.com/" target="_blank" rel="noreferrer"><b>Petfinder</b><em>成熟领养产品流程参考</em><i>↗</i></a>
+        <p class="fdisclaimer">动物资料整理自公开领养页面；如涉及照片或信息权属，将按权利人要求及时移除。</p>
+      </section>
+      <section class="fcol fvalues">
+        <h5>领养原则</h5>
+        <div class="fvalue"><b>01</b><span>领养代替购买</span></div>
+        <div class="fvalue"><b>02</b><span>绝育代替扑杀</span></div>
+        <div class="fvalue"><b>03</b><span>理性领养，负责到底</span></div>
+      </section>
+    </div>
+    <div class="fbottom">
+      <span>© 2026 归家领养匹配平台</span>
+      <span>数据存于 Tiana SQLite · 毕业设计演示版本</span>
+    </div>
+  </footer>
   <button class="petpill" data-pet aria-label="云吸一口">${PAW}<span>云吸一口</span><i data-petn>0</i></button>
   <button class="totop" data-totop aria-label="回到顶部"><svg class="ring" viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="17"/><circle class="tp" cx="20" cy="20" r="17"/></svg>${PAW}</button>`;
 }
@@ -506,19 +534,19 @@ function vHome() {
   <div class="in"><span class="kicker">ADOPT · DON'T SHOP — VOL.07</span><h1>给流浪的它，<br>一个<em>家</em>。</h1>
   <p>真实救助档案 · 七维加权智能匹配 · 先审后发全程可追溯。我们用设计与算法，让每一次领养都透明、高效、有温度。</p>
   <div class="hercta"><a class="btn light" href="#/animals">浏览待领养</a><a class="btn ghost" style="color:#F6F2EA;border-color:#F6F2EA" href="#/match">智能匹配</a></div>
-  <div class="hmeta"><span><i>${S.counts?.available ?? 0}</i> 只可领养</span><span><i>${S.counts?.animals ?? 0}</i> 份真实档案</span><span><i>48h</i> 初审时效承诺</span><span>源 · cawabj.cn/adopt</span></div></div>
+  <div class="hmeta"><a href="#/animals"><i>${S.counts?.available ?? 0}</i> 只可领养</a><a href="#/animals"><i>${S.counts?.animals ?? 0}</i> 份真实档案</a><a href="#/science"><i>48h</i> 初审时效承诺</a><a href="https://www.cawabj.cn/adopt" target="_blank" rel="noreferrer">源 · cawabj.cn/adopt ↗</a></div></div>
   <button class="hnav prev" data-slide="-1" aria-label="上一张">‹</button><button class="hnav next" data-slide="1" aria-label="下一张">›</button>
   <div class="hdots">${slides.map((s, i) => `<button class="hdot ${i === 0 ? 'on' : ''}" data-dot="${i}" aria-label="${esc(s.name)}"></button>`).join('')}</div>
   <div class="scrollcue">SCROLL</div></section>
   ${marquee()}
   <section class="sec"><div class="bento">
-  <div class="b big"><div class="num" data-count="${S.counts?.available ?? 0}">0</div><div class="lbl">只正在等家 · AVAILABLE</div></div>
-  <div class="b"><div class="num" data-count="${S.counts?.animals ?? 0}">0</div><div class="lbl">真实档案</div></div>
-  <div class="b"><div class="num" data-count="7">0</div><div class="lbl">匹配维度</div></div>
-  <div class="b ph" style="background-image:url('${ph(hero?.photo)}')"><span>${esc(hero?.name || '')} · 实拍</span></div>
-  <div class="b"><div class="num" data-count="${S.counts?.articles ?? 0}">0</div><div class="lbl">科普指南</div></div>
-  <div class="b"><div class="num" data-count="48">0</div><div class="lbl">小时初审时效承诺</div></div>
-  <div class="b quote">"领养代替购买，绝育代替扑杀。" —— 平台公约</div>
+  <a class="b big" href="#/animals" aria-label="查看正在等待家庭的动物"><span class="bgo">${ic('arrow', 15)}</span><div class="num" data-count="${S.counts?.available ?? 0}">0</div><div class="lbl">只正在等家 · AVAILABLE</div><span class="bcta">立即浏览</span></a>
+  <a class="b" href="#/animals" aria-label="查看全部动物档案"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="${S.counts?.animals ?? 0}">0</div><div class="lbl">真实档案</div></a>
+  <a class="b" href="#/match" aria-label="进入七维智能匹配"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="7">0</div><div class="lbl">匹配维度</div></a>
+  <a class="b ph" href="${hero?.id ? `#/animal/${hero.id}` : '#/animals'}" aria-label="查看 ${esc(hero?.name || '推荐动物')} 详情"><span class="bgo light">${ic('arrow', 14)}</span><span>${esc(hero?.name || '')} · 实拍</span></a>
+  <a class="b" href="#/science" aria-label="进入科普知识库"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="${S.counts?.articles ?? 0}">0</div><div class="lbl">科普指南</div></a>
+  <a class="b" href="#/science" aria-label="了解初审与领养流程"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="48">0</div><div class="lbl">小时初审时效承诺</div></a>
+  <a class="b quote" href="#/science" aria-label="阅读领养前科普与平台公约"><span>"领养代替购买，绝育代替扑杀。" —— 平台公约</span><i class="qgo">阅读领养须知 ${ic('arrow', 14)}</i></a>
   </div></section>
   ${feat ? `<section class="sec"><div class="sechead"><div><span class="idx">01 / FEATURED</span><h2>本周之星</h2></div><a class="btn ghost sm" href="#/animal/${feat.id}">查看档案</a></div>
   <div class="feature reveal beam"><div class="fph" style="background-image:url('${ph(feat.photo)}')"></div><div class="fbd"><span class="idx">编辑精选 · EDITOR'S PICK</span><span class="tag">${esc(feat.species)}</span><h3>${esc(feat.name)}</h3><p>${esc(feat.descr)}</p><div class="meta">${esc(feat.breed)} · ${esc(feat.age)} · ${esc(feat.city)} · ${esc(feat.health)}</div><div class="tg">${tags(feat).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><div style="margin-top:18px"><button class="btn" data-apply="${feat.id}">申请领养</button></div></div></div></section>` : ''}
@@ -576,12 +604,12 @@ function similarAnimals(a) {
   }).sort((x, y) => y.score - x.score || x.id - y.id).slice(0, 3).map(d => d.x);
 }
 function adoptionRequirements(a, org) {
-  const needWindow = a.species === '猫' || needWindow(a);
+  const windowRequired = needWindow(a);
   const items = [
     '年满 18 周岁，提供真实身份与联系方式',
     '稳定住所和经济来源，租房需房东同意养宠',
     '家人同意、无严重过敏，愿意接受初审、面谈与家访',
-    needWindow ? '养猫家庭需安装牢固纱窗/防护网，防止坠楼走失' : '保证每日陪伴、牵引出行与合规养犬登记',
+    windowRequired ? '养猫家庭需安装牢固纱窗/防护网，防止坠楼走失' : '保证每日陪伴、牵引出行与合规养犬登记',
     '接受签约、领养后回访；不得虐待、遗弃、转卖'
   ];
   return `<div class="reqlist">${items.map(t => `<div><i>${ic('check', 12)}</i><span>${t}</span></div>`).join('')}</div>
@@ -837,7 +865,9 @@ function initFilm() {
 function render() {
   root.innerHTML = shell();
   const v = document.getElementById('view');
-  v.innerHTML = (VIEWS[S.route] || vHome)();
+  v.innerHTML = S.routeLoading
+    ? '<div class="boot" role="status" aria-live="polite"><div class="spin"></div><p>正在加载…</p></div>'
+    : (VIEWS[S.route] || vHome)();
   v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   bind();
   initFun();
@@ -932,18 +962,27 @@ function bind() {
 async function go(r) {
   S.route = r;
   S.nopen = false;
-  if (S.uid) await loadNotifs();
-  if (r === 'home') { await loadCounts(); await loadAnimals(); await loadArticles(); }
-  if (r === 'animals') await loadAnimals();
-  if (r === 'match') { if (!S.all.length) await loadAnimals(); await loadMatch(); }
-  if (r === 'profile') await loadProfile();
-  if (r === 'myapps') { if (!S.all.length) await loadAnimals(); await Promise.all([loadMyApps(), loadProfile()]); }
-  if (r === 'leads') await loadLeads();
-  if (r === 'science') await loadArticles();
-  if (r === 'orgapps') { if (!S.all.length) await loadAnimals(); await loadOrgApps(); }
-  if (r === 'review') await loadReviews();
-  if (r === 'stats') await loadStats();
+  S.routeLoading = true;
   render();
+  try {
+    if (S.uid) await loadNotifs();
+    if (r === 'home') { await loadCounts(); await loadAnimals(); await loadArticles(); }
+    if (r === 'animals') await loadAnimals();
+    if (r === 'match') { if (!S.all.length) await loadAnimals(); await loadMatch(); }
+    if (r === 'profile') await loadProfile();
+    if (r === 'myapps') { if (!S.all.length) await loadAnimals(); await Promise.all([loadMyApps(), loadProfile()]); }
+    if (r === 'leads') await loadLeads();
+    if (r === 'science') await loadArticles();
+    if (r === 'orgapps') { if (!S.all.length) await loadAnimals(); await loadOrgApps(); }
+    if (r === 'review') await loadReviews();
+    if (r === 'stats') await loadStats();
+  } catch (err) {
+    console.error('route load failed', r, err);
+    toast('页面数据加载失败，请稍后重试', 'err');
+  } finally {
+    S.routeLoading = false;
+    render();
+  }
 }
 async function parseHash() {
   const raw = (location.hash || '#/home').slice(2);
@@ -952,13 +991,37 @@ async function parseHash() {
   if (r === 'animals') applyAnimalQuery(query || '');
   if (r === 'animal' && id) {
     S.route = 'animal';
-    const a = await one('SELECT * FROM animal WHERE id=?', [+id]);
-    const org = a ? await one('SELECT * FROM organization WHERE id=?', [a.org_id]) : null;
-    S.detail = a; S.detailOrg = org; render();
+    S.routeLoading = true;
+    render();
+    try {
+      const a = await one('SELECT * FROM animal WHERE id=?', [+id]);
+      const org = a ? await one('SELECT * FROM organization WHERE id=?', [a.org_id]) : null;
+      S.detail = a; S.detailOrg = org;
+    } catch (err) {
+      console.error('animal load failed', err);
+      toast('动物详情加载失败，请稍后重试', 'err');
+    } finally {
+      S.routeLoading = false;
+      render();
+    }
     if (!S.all.length) loadAnimals().then(() => { if (S.route === 'animal') render(); });
     return;
   }
-  if (r === 'article' && id) { S.route = 'article'; one('SELECT * FROM article WHERE id=?', [+id]).then(a => { S.article = a; render(); }); return; }
+  if (r === 'article' && id) {
+    S.route = 'article';
+    S.routeLoading = true;
+    render();
+    try {
+      S.article = await one('SELECT * FROM article WHERE id=?', [+id]);
+    } catch (err) {
+      console.error('article load failed', err);
+      toast('文章加载失败，请稍后重试', 'err');
+    } finally {
+      S.routeLoading = false;
+      render();
+    }
+    return;
+  }
   go(VIEWS[r] ? r : 'home');
 }
 /* 趣味组件：点击爪印盖章 / 云吸计数 / 圆形进度回顶 */
