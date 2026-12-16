@@ -194,7 +194,6 @@ function shell() {
   return `<div id="progress"></div>
   <header class="top"><div class="wrap topin"><a class="brand" href="#/home">${LOGO} 归家 · 领养匹配</a>
   <nav class="menu">${nav().map(([k, t]) => `<a href="#/${k}" class="${S.route === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
-  <button class="tbtn" data-theme-toggle aria-label="切换深浅主题">${ic(document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun', 16)}</button>
   <button class="sbtn" data-cmd>${ic('search', 14)}<span>搜索</span><span class="ck2">⌘K</span></button>
   ${S.role === 'admin' ? `<div class="ports">${[['citizen', '市民门户'], ['org', '机构工作台'], ['admin', '管理后台']].map(([r, t]) => `<button data-port="${r}" class="${vr() === r ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
   <div class="who"><span class="avatar">${esc((S.nickname || '客')[0])}</span><span class="nick">${esc(S.nickname || '访客')}<em>${{ citizen: '市民', org: '机构', admin: '管理员' }[vr()]}</em></span></div></div></header>
@@ -230,19 +229,19 @@ function vHome() {
   </div></section>
   ${feat ? `<section class="sec"><div class="sechead"><div><span class="idx">01 / FEATURED</span><h2>本周之星</h2></div><a class="btn ghost sm" href="#/animal/${feat.id}">查看档案</a></div>
   <div class="feature reveal beam"><div class="fph" style="background-image:url('${ph(feat.photo)}')"></div><div class="fbd"><span class="idx">编辑精选 · EDITOR'S PICK</span><span class="tag">${esc(feat.species)}</span><h3>${esc(feat.name)}</h3><p>${esc(feat.descr)}</p><div class="meta">${esc(feat.breed)} · ${esc(feat.age)} · ${esc(feat.city)} · ${esc(feat.health)}</div><div class="tg">${tags(feat).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><div style="margin-top:18px"><button class="btn" data-apply="${feat.id}">申请领养</button></div></div></div></section>` : ''}
-  <section class="film"><div class="filmsticky">
-  <video muted playsinline preload="auto" src="assets/film.mp4"></video>
-  <div class="filmframes">${S.all.filter(a => a.photo).slice(0, 5).map((a, i) => `<div class="ff ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(a.photo)}')"></div>`).join('')}</div>
-  <div class="filmscrim"></div>
-  <div class="filmcap"><span class="idx">SCROLL FILM · 随滚动播放</span><h2 data-cap>${FILM_CAPS[0]}</h2><div class="filmbar"><i></i></div></div>
-  </div></section>
   <section class="sec"><div class="sechead"><div><span class="idx">02 / ADOPT</span><h2>待领养动物</h2></div><a class="btn ghost sm" href="#/animals">全部 ${S.counts?.available ?? 0} 只</a></div>
   <div class="grid">${S.animals.slice(0, 8).map(acard).join('')}</div></section>
   <section class="sec"><div class="sechead"><div><span class="idx">03 / PROCESS</span><h2>领养六阶段</h2></div></div>${steps()}</section>
   <section class="sec"><div class="sechead"><div><span class="idx">04 / KNOWLEDGE</span><h2>科普知识库</h2></div><a class="btn ghost sm" href="#/science">进入科普库</a></div>
   <div class="sci">${S.articles.slice(0, 3).map(scard).join('')}</div></section>
   <section class="sec"><div class="sechead"><div><span class="idx">05 / FAQ</span><h2>领养前必读</h2></div></div>${faq()}</section>
-  <section class="sec"><div class="sechead"><div><span class="idx">06 / NEWS</span><h2>公益资讯</h2></div><a class="btn ghost sm" href="#/news">更多资讯</a></div>${newsList()}</section>`;
+  <section class="sec"><div class="sechead"><div><span class="idx">06 / NEWS</span><h2>公益资讯</h2></div><a class="btn ghost sm" href="#/news">更多资讯</a></div>${newsList()}</section>
+  <section class="film"><div class="filmsticky">
+  <video muted playsinline preload="auto" src="assets/film.mp4"></video>
+  <div class="filmframes">${S.all.filter(a => a.photo).slice(0, 5).map((a, i) => `<div class="ff ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(a.photo)}')"></div>`).join('')}</div>
+  <div class="filmscrim"></div>
+  <div class="filmcap"><span class="idx">07 / SCROLL FILM · 随滚动播放</span><h2 data-cap>${FILM_CAPS[0]}</h2><div class="filmbar"><i></i></div></div>
+  </div></section>`;
 }
 function vAnimals() {
   return `<section class="sec"><div class="sechead"><div><span class="idx">ADOPT</span><h2>待领养动物</h2></div>
@@ -406,7 +405,6 @@ function bind() {
   on('[data-apply]', 'click', e => { const id = +e.currentTarget.dataset.apply; const a = S.all.find(x => x.id === id) || S.detail || S.match?.items.find(m => m.animal.id === id)?.animal; if (a) openApplyDialog(a); });
   on('[data-cmd]', 'click', openCmd);
   on('[data-port]', 'click', e => { S.viewRole = e.currentTarget.dataset.port; render(); });
-  on('[data-theme-toggle]', 'click', () => { const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = cur; try { localStorage.setItem('gj-theme', cur); } catch (e) {} render(); });
   on('#rematch', 'click', () => loadMatch().then(render));
   on('#fillExample', 'click', async () => { const f = EXAMPLE.profile; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [session.user.user_id, f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); loadMatch().then(render); });
   on('#saveProfile', 'click', () => saveProfile({ city: val('pCity'), housing_type: val('pHousing'), sealed_window: ck('pSealed'), landlord_ok: ck('pLandlord'), hours_per_day: +val('pHours'), monthly_budget: +val('pBudget'), exp_years: +val('pExp'), family_agree: ck('pAgree'), no_allergy: ck('pAllergy'), has_infant: ck('pInfant'), cross_city_ok: 0, preferred_species: val('pSpecies'), pref_tags: val('pTags').split(',').map(x => x.trim()).filter(Boolean) }));
@@ -485,8 +483,6 @@ function initMotion() {
 }
 let lastY = 0;
 export async function mount(el) {
-  let th = 'dark'; try { th = localStorage.getItem('gj-theme') || 'dark'; } catch (e) {}
-  document.documentElement.dataset.theme = th;
   root = el;
   el.style.setProperty('visibility', 'visible', 'important');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
