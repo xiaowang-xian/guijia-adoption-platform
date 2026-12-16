@@ -631,13 +631,13 @@ function vHome() {
   <div class="scrollcue">SCROLL</div></section>
   ${marquee()}
   <section class="sec"><div class="bento">
-  <a class="b big" href="#/animals" aria-label="查看正在等待家庭的动物"><span class="bgo">${ic('arrow', 15)}</span><div class="num" data-count="${S.counts?.available ?? 0}">0</div><div class="lbl">只正在等家 · AVAILABLE</div><span class="bcta">立即浏览</span></a>
-  <a class="b" href="#/animals" aria-label="查看全部动物档案"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="${S.counts?.animals ?? 0}">0</div><div class="lbl">真实档案</div></a>
-  <a class="b" href="#/match" aria-label="进入七维智能匹配"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="7">0</div><div class="lbl">匹配维度</div></a>
-  <a class="b ph" href="${hero?.id ? `#/animal/${hero.id}` : '#/animals'}" aria-label="查看 ${esc(hero?.name || '推荐动物')} 详情"><span class="bgo light">${ic('arrow', 14)}</span><span>${esc(hero?.name || '')} · 实拍</span></a>
-  <a class="b" href="#/science" aria-label="进入科普知识库"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="${S.counts?.articles ?? 0}">0</div><div class="lbl">科普指南</div></a>
-  <a class="b" href="#/science" aria-label="了解初审与领养流程"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="48">0</div><div class="lbl">小时初审时效承诺</div></a>
-  <a class="b quote" href="#/science" aria-label="阅读领养前科普与平台公约"><span>"领养代替购买，绝育代替扑杀。" —— 平台公约</span><i class="qgo">阅读领养须知 ${ic('arrow', 14)}</i></a>
+  <a class="b big tone-available" href="#/animals" aria-label="查看正在等待家庭的动物"><span class="bgo">${ic('arrow', 15)}</span><div class="num" data-count="${S.counts?.available ?? 0}">0</div><div class="lbl">只正在等家 · AVAILABLE</div><span class="bcta">立即浏览</span></a>
+  <a class="b tone-archive" href="#/animals" aria-label="查看全部动物档案"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="${S.counts?.animals ?? 0}">0</div><div class="lbl">真实档案</div></a>
+  <a class="b tone-match" href="#/match" aria-label="进入七维智能匹配"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="7">0</div><div class="lbl">匹配维度</div></a>
+  <a class="b ph" style="background-image:url('${ph(hero?.photo)}')" href="${hero?.id ? `#/animal/${hero.id}` : '#/animals'}" aria-label="查看 ${esc(hero?.name || '推荐动物')} 详情"><span class="bgo light">${ic('arrow', 14)}</span><span class="ph-label">${esc(hero?.name || '')} · 实拍</span></a>
+  <a class="b tone-science" href="#/science" aria-label="进入科普知识库"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="${S.counts?.articles ?? 0}">0</div><div class="lbl">科普指南</div></a>
+  <a class="b tone-promise" href="#/science" aria-label="了解初审与领养流程"><span class="bgo">${ic('arrow', 14)}</span><div class="num" data-count="48">0</div><div class="lbl">小时初审时效承诺</div></a>
+  <a class="b quote tone-quote" href="#/science" aria-label="阅读领养前科普与平台公约"><span>"领养代替购买，绝育代替扑杀。" —— 平台公约</span><i class="qgo">阅读领养须知 ${ic('arrow', 14)}</i></a>
   </div></section>
   ${feat ? `<section class="sec"><div class="sechead"><div><span class="idx">01 / FEATURED</span><h2>本周之星</h2></div><a class="btn ghost sm" href="#/animal/${feat.id}">查看档案</a></div>
   <div class="feature reveal beam"><div class="fph" style="background-image:url('${ph(feat.photo)}')"></div><div class="fbd"><span class="idx">编辑精选 · EDITOR'S PICK</span><span class="tag">${esc(feat.species)}</span><h3>${esc(feat.name)}</h3><p>${esc(feat.descr)}</p><div class="meta">${esc(feat.breed)} · ${esc(feat.age)} · ${esc(feat.city)} · ${esc(feat.health)}</div><div class="tg">${tags(feat).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><div style="margin-top:18px"><button class="btn" data-apply="${feat.id}">申请领养</button></div></div></div></section>` : ''}
