@@ -497,21 +497,33 @@ function initMotion() {
   if (!matchMedia('(pointer:fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   document.body.classList.add('cur-on');
   const cur = document.createElement('div'); cur.id = 'cur';
-  cur.innerHTML = '<i class="dot"></i><i class="ring"><span>查看</span></i>';
+  cur.innerHTML = '<i class="pawcur"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#2F9E6E" stroke="#F6F2EA" stroke-width="1.5"><ellipse cx="6.4" cy="8" rx="2.5" ry="3.2"/><ellipse cx="12" cy="6.2" rx="2.5" ry="3.2"/><ellipse cx="17.6" cy="8" rx="2.5" ry="3.2"/><path d="M12 11c-3.8 0-6.9 2.8-6.9 5.7 0 1.9 1.5 3.2 3.4 3.2 1.2 0 2.3-.5 3.5-.5s2.3.5 3.5.5c1.9 0 3.4-1.3 3.4-3.2C18.9 13.8 15.8 11 12 11z"/></g><circle cx="9.6" cy="14.6" r="1.2" fill="rgba(255,255,255,.5)"/></svg></i><i class="mood">' + HEART + '</i><i class="bub"><span>查看</span></i>';
   document.body.appendChild(cur);
-  const dot = cur.querySelector('.dot'), ring = cur.querySelector('.ring');
-  let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my;
-  const loop = () => { rx += (mx - rx) * .18; ry += (my - ry) * .18; dot.style.left = mx + 'px'; dot.style.top = my + 'px'; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(loop); };
+  const paw = cur.querySelector('.pawcur'), bub = cur.querySelector('.bub');
+  let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, tilt = 0, tiltT = 0, sc = 1, px = mx, py = my, lfx = mx, lfy = my, lft = 0, side = 1;
+  const paint = () => { paw.style.left = mx + 'px'; paw.style.top = my + 'px'; paw.style.transform = 'translate(-50%,-50%) rotate(' + tilt.toFixed(1) + 'deg) scale(' + sc + ')'; };
+  const loop = () => { rx += (mx - rx) * .18; ry += (my - ry) * .18; tiltT *= .86; tilt += (tiltT - tilt) * .25; bub.style.left = rx + 'px'; bub.style.top = ry + 'px'; paint(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   const TILT = '.acard,.mcard,.scard,.feature,.chart', MAG = '.btn,.menu a,.avatar';
   let tiltEl = null, magEl = null, lastSt = '';
   addEventListener('pointermove', e => {
     mx = e.clientX; my = e.clientY;
-    dot.style.left = mx + 'px'; dot.style.top = my + 'px';
-    if (document.hidden) { ring.style.left = mx + 'px'; ring.style.top = my + 'px'; }
+    const dx = mx - px, dy = my - py; px = mx; py = my;
+    tiltT = Math.max(-26, Math.min(26, dx * 1.2));
+    const now = performance.now();
+    if (now - lft > 110 && Math.hypot(mx - lfx, my - lfy) > 52) {
+      lft = now; lfx = mx; lfy = my; side = -side;
+      const f = document.createElement('span'); f.className = 'footprint'; f.innerHTML = PAW;
+      const ang = Math.atan2(dy, dx) * 180 / Math.PI + 90; const rad = ang * Math.PI / 180;
+      f.style.left = (mx + Math.cos(rad) * 10 * side) + 'px'; f.style.top = (my + Math.sin(rad) * 10 * side) + 'px';
+      f.style.setProperty('--rot', (ang + side * 16) + 'deg');
+      document.body.appendChild(f); setTimeout(() => f.remove(), 760);
+    }
+    if (document.hidden) { bub.style.left = mx + 'px'; bub.style.top = my + 'px'; }
+    paint();
     const t = e.target.closest ? e.target.closest(TILT) : null;
     if (t !== tiltEl) { if (tiltEl) { tiltEl.style.transform = ''; tiltEl.classList.remove('lit'); } tiltEl = t; if (t) t.classList.add('lit'); }
-    if (t) { const r = t.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height; t.style.setProperty('--gx', (px * 100) + '%'); t.style.setProperty('--gy', (py * 100) + '%'); t.style.transform = `perspective(900px) rotateX(${(0.5 - py) * 5}deg) rotateY(${(px - 0.5) * 7}deg) translateY(-4px)`; }
+    if (t) { const r = t.getBoundingClientRect(); const px2 = (e.clientX - r.left) / r.width, py2 = (e.clientY - r.top) / r.height; t.style.setProperty('--gx', (px2 * 100) + '%'); t.style.setProperty('--gy', (py2 * 100) + '%'); t.style.transform = `perspective(900px) rotateX(${(0.5 - py2) * 5}deg) rotateY(${(px2 - 0.5) * 7}deg) translateY(-4px)`; }
     const m = e.target.closest ? e.target.closest(MAG) : null;
     if (m !== magEl) { if (magEl) magEl.style.transform = ''; magEl = m; }
     if (m) { const r = m.getBoundingClientRect(); m.style.transform = `translate(${(e.clientX - (r.left + r.width / 2)) * 0.12}px, ${(e.clientY - (r.top + r.height / 2)) * 0.18}px)`; }
@@ -519,18 +531,14 @@ function initMotion() {
     const hot = e.target.closest ? e.target.closest('a,button,select,input,label.ck') : null;
     const st = view ? 'view' : hot ? 'hot' : '';
     if (st !== lastSt) {
-      lastSt = st; const R = ring.style;
-      if (st === 'view') { R.width = R.height = '76px'; R.background = 'var(--green)'; R.borderColor = 'var(--green)'; }
-      else if (st === 'hot') { R.width = R.height = '56px'; R.background = 'rgba(47,158,110,.14)'; R.borderColor = 'var(--accent)'; }
-      else { R.width = R.height = '38px'; R.background = 'transparent'; R.borderColor = 'rgba(18,59,44,.5)'; }
-      ring.querySelector('span').style.opacity = st === 'view' ? 1 : 0;
-      dot.style.opacity = st === 'view' ? 0 : 1;
+      lastSt = st; sc = st === 'view' ? 1.28 : st === 'hot' ? 1.12 : 1;
+      cur.classList.toggle('view', !!view); cur.classList.toggle('hot', !!hot && !view); paint();
     }
-    cur.classList.toggle('view', !!view);
-    cur.classList.toggle('hot', !!hot && !view);
   }, { passive: true });
-  addEventListener('pointerdown', () => { cur.classList.add('down'); ring.style.width = ring.style.height = '28px'; });
-  addEventListener('pointerup', () => { cur.classList.remove('down'); const R = ring.style; const s = lastSt === 'view' ? 76 : lastSt === 'hot' ? 56 : 38; R.width = R.height = s + 'px'; });
+  addEventListener('pointerdown', () => { cur.classList.add('down'); sc = .78; paint(); });
+  addEventListener('pointerup', () => { cur.classList.remove('down'); sc = lastSt === 'view' ? 1.28 : lastSt === 'hot' ? 1.12 : 1; paint(); });
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input,textarea,select')) cur.style.opacity = 0; });
+  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('input,textarea,select')) cur.style.opacity = 1; });
   document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl.classList.remove('lit'); } if (magEl) magEl.style.transform = ''; tiltEl = magEl = null; });
   addEventListener('click', e => {
     const b = e.target.closest ? e.target.closest('.btn') : null; if (!b) return;

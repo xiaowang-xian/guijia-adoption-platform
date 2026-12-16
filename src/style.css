@@ -270,15 +270,19 @@ tbody tr{transition:.15s}tbody tr:hover{background:var(--paper2)}
   body.cur-on, body.cur-on a, body.cur-on button, body.cur-on select, body.cur-on input, body.cur-on label{cursor:none}
 }
 #cur{position:fixed;left:0;top:0;z-index:999;pointer-events:none}
-#cur .dot{position:fixed;width:6px;height:6px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%)}
-#cur .ring{position:fixed;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(18,59,44,.5);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center}
-#cur .ring::before{content:none}
-#cur .ring span{font-size:11px;color:var(--paper);opacity:0;letter-spacing:2px}
-#cur.hot .ring{width:56px;height:56px;background:rgba(47,158,110,.14);border-color:var(--accent)}
-#cur.view .ring{width:76px;height:76px;background:var(--green);border-color:var(--green)}
-#cur.view .ring span{opacity:1}
-#cur.view .dot{opacity:0}
-#cur.down .ring{width:28px;height:28px}
+#cur .pawcur{position:fixed;width:30px;height:30px;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 5px rgba(16,22,19,.28))}
+#cur .pawcur svg{width:100%;height:100%;animation:idlebob 2.6s ease-in-out infinite}
+@keyframes idlebob{50%{transform:translateY(-2px) rotate(-5deg)}}
+#cur.down .pawcur svg{animation:none;transform:scale(.82)}
+#cur .mood{position:fixed;width:14px;height:14px;margin:-28px 0 0 12px;color:var(--clay);opacity:0;transform:scale(.4);transition:opacity .2s,transform .2s}
+#cur .mood .paw{width:100%;height:100%}
+#cur.hot .mood{opacity:1;transform:scale(1)}
+#cur .bub{position:fixed;transform:translate(14px,-44px);background:var(--green);color:var(--paper);border-radius:12px 12px 12px 3px;padding:7px 12px;font:600 11px var(--mono);letter-spacing:2px;opacity:0;transition:opacity .2s;box-shadow:0 6px 18px rgba(16,22,19,.25)}
+#cur.view .bub{opacity:1}
+.footprint{position:fixed;z-index:998;width:16px;height:16px;margin:-8px 0 0 -8px;color:rgba(18,59,44,.42);pointer-events:none;animation:foot .75s ease-out forwards}
+.footprint .paw{width:100%;height:100%}
+@keyframes foot{0%{opacity:.55;transform:rotate(var(--rot)) scale(.7)}30%{opacity:.45;transform:rotate(var(--rot)) scale(1)}100%{opacity:0;transform:rotate(var(--rot)) scale(1)}}
+body.cur-on input,body.cur-on textarea{cursor:text}
 .mcard,.scard,.feature,.chart{position:relative;overflow:hidden}
 .glare{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(240px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.30),transparent 65%);z-index:3;border-radius:inherit}
 .acard:hover .glare,.mcard:hover .glare,.scard:hover .glare,.feature:hover .glare,.chart:hover .glare,.lit .glare{opacity:1}
