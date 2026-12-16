@@ -45,8 +45,16 @@ async function initDb() {
 const one = async (s, a) => (await execute(s, a))[0] || null;
 
 /* ---------- 状态 ---------- */
-const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '' }, q: '', detail: null, match: null, profile: null, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false };
+const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '' }, q: '', favOnly: false, detail: null, match: null, profile: null, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false };
 const FLOW = { submitted: 'first_passed', first_passed: 'interview', interview: 'home_check', home_check: 'signing', signing: 'adopted', adopted: 'followup', followup: 'archived' };
+const FAV_KEY = 'gj_favs';
+const FAV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
+const getFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } };
+const isFav = id => getFavs().includes(id);
+function toggleFav(id) { const f = getFavs(); const i = f.indexOf(id); let added; if (i >= 0) { f.splice(i, 1); added = false; } else { f.push(id); added = true; } localStorage.setItem(FAV_KEY, JSON.stringify(f)); return added; }
+const favBtn = (id, big = false) => big
+  ? `<button class="favtoggle ${isFav(id) ? 'on' : ''}" data-fav="${id}">${FAV_SVG}<span>${isFav(id) ? '已收藏' : '收藏'}</span></button>`
+  : `<span class="favbtn ${isFav(id) ? 'on' : ''}" data-fav="${id}" role="button" aria-label="收藏">${FAV_SVG}</span>`;
 const STATUS_NAME = { submitted: '已提交', first_passed: '初审通过', interview: '面谈', home_check: '家访', signing: '签约', adopted: '已领养', followup: '回访', archived: '归档', rejected: '已驳回', withdrawn: '已撤回', pending: '待审核', approved: '已通过', claimed: '已认领', processing: '处理中', resolved: '已解决', closed: '已关闭', available: '待领养', reserved: '已预订', off: '暂不开放' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tags = a => { try { return JSON.parse(a.tags || '[]'); } catch { return []; } };
@@ -271,7 +279,7 @@ function radar(d) {
   return `<svg class="radar" width="190" height="190" viewBox="0 0 190 190">${grid}${axes}<polygon points="${poly}" fill="rgba(47,158,110,.28)" stroke="#2F9E6E" stroke-width="2"/>${labs}</svg>`;
 }
 const orgName = a => (a.source_url || '').includes('cawabj') ? '首都爱护动物协会' : '西安爱心救助站';
-const acard = a => `<a class="acard reveal" href="#/animal/${a.id}"><span data-tip="${a.sponsor ? '已获助养承诺，仍可领养' : a.status === 'off' ? '机构暂不开放申请' : '可直接提交领养申请'}" class="ribbon ${a.status === 'off' ? 'off' : a.sponsor ? 'spon' : ''}">${a.status === 'off' ? '暂不开放' : a.sponsor ? '已助养' : '待领养'}</span><div class="ph">${a.photo ? `<img src="${ph(a.photo)}" alt="${esc(a.name)}">` : ''}</div><div class="bd"><h3>${esc(a.name)}<span class="sex">${esc(a.gender || '')}</span></h3><div class="meta">${esc(a.species)} · ${esc(a.breed)} · ${esc(a.age)} · ${esc(a.city)}</div><div class="tg">${tags(a).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join('')}<span class="tag lv-${esc(a.care_level)}">${esc(a.care_level)}难度</span></div><div class="cfoot2"><span>${esc(orgName(a))}</span><span class="more">查看详情 ${ic('arrow', 12)}</span></div></div></a>`;
+const acard = a => `<a class="acard reveal" href="#/animal/${a.id}"><span data-tip="${a.sponsor ? '已获助养承诺，仍可领养' : a.status === 'off' ? '机构暂不开放申请' : '可直接提交领养申请'}" class="ribbon ${a.status === 'off' ? 'off' : a.sponsor ? 'spon' : ''}">${a.status === 'off' ? '暂不开放' : a.sponsor ? '已助养' : '待领养'}</span>${favBtn(a.id)}<div class="ph">${a.photo ? `<img src="${ph(a.photo)}" alt="${esc(a.name)}">` : ''}</div><div class="bd"><h3>${esc(a.name)}<span class="sex">${esc(a.gender || '')}</span></h3><div class="meta">${esc(a.species)} · ${esc(a.breed)} · ${esc(a.age)} · ${esc(a.city)}</div><div class="tg">${tags(a).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join('')}<span class="tag lv-${esc(a.care_level)}">${esc(a.care_level)}难度</span></div><div class="cfoot2"><span>${esc(orgName(a))}</span><span class="more">查看详情 ${ic('arrow', 12)}</span></div></div></a>`;
 const scard = a => `<a class="scard reveal" href="#/article/${a.id}"><div class="cov" style="background-image:url('${ph(a.cover)}')"></div><div class="bd"><span class="tag">${esc(a.category)}</span><h3>${esc(a.title)}</h3><div class="read">约 ${a.read_min} 分钟阅读</div></div></a>`;
 const marquee = () => { const items = [`<b>${S.counts?.available ?? 0}</b> 只正在等家`, `每一次领养都是生命的重启`, `<b>7</b> 维加权智能匹配`, `领养代替购买 · 绝育代替扑杀`, `先审后发 · 全程可追溯`, `<b>${S.counts?.articles ?? 0}</b> 篇科普指南`, `理性领养 · 负责到底`]; const half = items.map(t => `<span>${t}</span>`).join(''); return `<div class="marquee"><div class="track">${half}${half}</div></div>`; };
 const steps = () => `<div class="steps">${[['浏览匹配', '筛选+七维推荐'], ['提交申请', '档案快照留存'], ['初审面谈', '机构双向了解'], ['家访签约', '动物置已预订'], ['交接领养', '状态置已领养'], ['回访归档', '长期责任跟踪']].map((s, i) => `<div class="step reveal"><div class="n">0${i + 1}</div><b>${s[0]}</b><span>${s[1]}</span></div>`).join('')}</div>`;
@@ -331,9 +339,9 @@ function vHome() {
 }
 function vAnimals() {
   return `<section class="sec"><div class="sechead"><div><span class="idx">ADOPT</span><h2>待领养动物</h2></div>
-  <div class="filters"><select id="fSpecies"><option value="">全部物种</option><option ${S.filter.species === '猫' ? 'selected' : ''}>猫</option><option ${S.filter.species === '狗' ? 'selected' : ''}>狗</option></select>
+  <div class="filters"><button class="favchip ${S.favOnly ? 'on' : ''}" id="fFav">${FAV_SVG}<span>收藏 ${getFavs().length}</span></button><select id="fSpecies"><option value="">全部物种</option><option ${S.filter.species === '猫' ? 'selected' : ''}>猫</option><option ${S.filter.species === '狗' ? 'selected' : ''}>狗</option></select>
   <input id="fCity" placeholder="城市" value="${esc(S.filter.city)}"><input id="fQ" placeholder="搜索名字/品种" value="${esc(S.q)}"></div></div>
-  <div class="grid">${S.animals.map(acard).join('') || emptyState('没有符合条件的动物', '试试放宽筛选，或回首页看看本周之星')}</div></section>`;
+  <div class="grid">${(S.favOnly ? S.all.filter(a => isFav(a.id)) : S.animals).map(acard).join('') || emptyState(S.favOnly ? '还没有收藏的动物' : '没有符合条件的动物', S.favOnly ? '在卡片右上角点爱心，把心动的它收藏起来' : '试试放宽筛选，或回首页看看本周之星')}</div></section>`;
 }
 function vDetail() {
   const a = S.detail; if (!a) return '<div class="empty">加载中…</div>';
@@ -345,7 +353,7 @@ function vDetail() {
   <div class="badges"><span class="badge ${a.neutered ? 'ok' : ''}">${a.neutered ? '已绝育' : '待绝育'}</span><span class="badge ${a.vaccinated ? 'ok' : ''}">${a.vaccinated ? '已免疫' : '待免疫'}</span><span class="badge">照护${esc(a.care_level)}</span><span class="badge">预估月开销 ${a.monthly_cost} 元</span>${a.sponsor ? `<span class="badge ok">助养至 ${esc(a.sponsor)}</span>` : ''}</div>
   <p class="story">${esc(a.descr)}</p><div class="tg">${tags(a).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
   <ul class="timeline">${tl.map((t, i) => `<li class="${i < 3 ? 'done' : ''}"><b>${t[0]}</b><span>${t[1]}</span></li>`).join('')}</ul>
-  ${a.status === 'available' ? `<button class="btn" data-apply="${a.id}">申请领养</button>` : `<span class="badge">暂不开放领养</span>`}
+  <div class="actrow">${a.status === 'available' ? `<button class="btn" data-apply="${a.id}">申请领养</button>` : `<span class="badge">暂不开放领养</span>`}${favBtn(a.id, true)}</div>
   <div class="src">数据来源：<a href="${esc(a.source_url)}" target="_blank">首都爱护动物协会</a> · 真实档案</div></div></div></section>`;
 }
 function vMatch() {
@@ -385,7 +393,21 @@ function vProfile() { const p = S.profile || {}; const v = (k, d) => p[k] ?? d;
   <label>偏好标签<input id="pTags" value="${esc((() => { try { return JSON.parse(p.pref_tags || '[]').join(','); } catch { return ''; } })())}"></label>
   <button class="btn" id="saveProfile">保存并匹配</button></div></section>`;
 }
-function vMyApps() { return `<section class="sec"><span class="idx">APPLICATIONS</span><h2>我的领养申请</h2><div class="panel" style="margin-top:20px"><table><thead><tr><th>编号</th><th>动物</th><th>状态</th><th>重提</th><th>时间</th></tr></thead><tbody>${S.myapps.map(a => `<tr><td>${a.id}</td><td>${a.animal_id}</td><td><span class="st ${a.status}">${STATUS_NAME[a.status] || a.status}</span></td><td>${a.resubmit_count}</td><td class="meta">${esc(a.created_at)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">还没有申请</td></tr>'}</tbody></table></div></section>`; }
+const APP_STEPS = [['submitted', '提交申请'], ['first_passed', '初审'], ['interview', '面谈'], ['home_check', '家访'], ['signing', '签约'], ['adopted', '领养']];
+function appTimeline(a) {
+  if (a.status === 'rejected') return `<div class="arej"><b>申请未通过</b><span>可根据机构反馈完善资料后重新提交${a.resubmit_count ? `（已重提 ${a.resubmit_count} 次）` : ''}</span></div>`;
+  const idx = APP_STEPS.findIndex(([k]) => k === a.status);
+  const done = (a.status === 'followup' || a.status === 'archived') ? APP_STEPS.length : Math.max(0, idx);
+  const cur = (a.status === 'followup' || a.status === 'archived') ? -1 : (idx < 0 ? 0 : idx);
+  return `<ol class="steps">${APP_STEPS.map(([k, t], i) => `<li class="${i < done || (a.status === 'adopted' && i === 5) ? 'done' : ''} ${i === cur ? 'cur' : ''}"><i>${(i < done || (a.status === 'adopted' && i === 5)) ? ic('check', 12) : i + 1}</i><span>${t}</span></li>`).join('')}</ol>`;
+}
+function vMyApps() {
+  return `<section class="sec"><span class="idx">APPLICATIONS</span><h2>我的领养申请</h2>
+  <div class="applist" style="margin-top:20px">${S.myapps.map(a => { const an = S.all.find(x => x.id === a.animal_id); return `<article class="appcard panel">
+    <div class="ah">${an && an.photo ? `<img src="${ph(an.photo)}" alt="">` : `<span class="athumb">${PAW}</span>`}<div class="ahinfo"><h3>${an ? esc(an.name) : '动物 #' + a.animal_id}</h3><div class="meta">编号 ${a.id} · ${esc(a.created_at || '')}</div></div><span class="st ${a.status}">${STATUS_NAME[a.status] || a.status}</span></div>
+    ${appTimeline(a)}
+  </article>`; }).join('') || '<div class="panel empty">还没有申请，去 <a href="#/animals">待领养列表</a> 看看吧</div>'}</div></section>`;
+}
 function vLeads() { return `<section class="sec"><div class="sechead"><div><span class="idx">RESCUE</span><h2>求助线索大厅</h2></div>${S.role === 'citizen' || S.role === 'guest' || S.role === 'none' ? '<button class="btn" id="newLead">上报线索</button>' : ''}</div><div class="panel"><table><thead><tr><th>分类</th><th>紧急度</th><th>城市</th><th>地点</th><th>状态</th><th></th></tr></thead><tbody>${S.leads.map(l => `<tr><td>${esc(l.category)}</td><td><span class="urg ${l.urgency}">${esc(l.urgency)}</span></td><td>${esc(l.city)}</td><td>${esc(l.address)}</td><td><span class="st ${l.status}">${STATUS_NAME[l.status] || l.status}</span></td><td>${(S.role === 'org' || S.role === 'admin') && l.status === 'approved' ? `<button class="btn ghost sm" data-claim="${l.id}">认领</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">暂无线索</td></tr>'}</tbody></table></div></section>`; }
 function vOrgAnimal() { return `<section class="sec"><span class="idx">PUBLISH</span><h2>发布待领养动物</h2><div class="panel form" style="margin-top:20px"><label>名字<input id="aName"></label><label>物种<select id="aSpecies"><option>猫</option><option>狗</option></select></label><label>品种<input id="aBreed"></label><label>年龄<input id="aAge"></label><label>性别<select id="aGender"><option>母</option><option>公</option></select></label><label>照护难度<select id="aCare"><option>低</option><option selected>中</option><option>高</option></select></label><label>月开销<input type="number" id="aCost" value="500"></label><label>性格标签<input id="aTags"></label><label>健康<input id="aHealth"></label><label>简介<input id="aDescr"></label><button class="btn" id="pubAnimal">提交审核</button><p class="meta">先审后发：管理员通过后上架。</p></div></section>`; }
 function vOrgApps() { return `<section class="sec"><span class="idx">PROCESS</span><h2>领养申请处理</h2><div class="panel" style="margin-top:20px"><table><thead><tr><th>编号</th><th>动物</th><th>状态</th><th>操作</th></tr></thead><tbody>${S.orgapps.map(a => `<tr><td>${a.id}</td><td>${a.animal_id}</td><td><span class="st ${a.status}">${STATUS_NAME[a.status] || a.status}</span></td><td><button class="btn ghost sm" data-trans="${a.id}" data-action="next">推进</button> <button class="btn ghost sm" data-trans="${a.id}" data-action="reject">驳回</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">暂无申请</td></tr>'}</tbody></table></div></section>`; }
@@ -487,6 +509,17 @@ function bind() {
   on('#fSpecies', 'change', e => { S.filter.species = e.target.value; loadAnimals().then(render); });
   on('#fCity', 'change', e => { S.filter.city = e.target.value; loadAnimals().then(render); });
   on('#fQ', 'change', e => { S.q = e.target.value; loadAnimals().then(render); });
+  on('#fFav', 'click', () => { S.favOnly = !S.favOnly; render(); });
+  on('[data-fav]', 'click', e => {
+    e.preventDefault(); e.stopPropagation();
+    const id = +e.currentTarget.dataset.fav; const added = toggleFav(id);
+    if (added) {
+      const r = e.currentTarget.getBoundingClientRect();
+      for (let i = 0; i < 5; i++) { const b = document.createElement('span'); b.className = 'pawburst favburst'; b.innerHTML = FAV_SVG; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + r.height / 2) + 'px'; b.style.setProperty('--dx', (Math.random() * 90 - 45) + 'px'); b.style.setProperty('--dy', (-40 - Math.random() * 60) + 'px'); document.body.appendChild(b); setTimeout(() => b.remove(), 900); }
+      toast('已加入收藏');
+    } else toast('已取消收藏');
+    render();
+  });
   on('#sciCat', 'change', e => { S.sciCat = e.target.value; render(); });
   on('#sciQ', 'change', e => { S.sciQ = e.target.value; render(); });
   on('[data-apply]', 'click', e => { if (needLogin()) return; const id = +e.currentTarget.dataset.apply; const a = S.all.find(x => x.id === id) || S.detail || S.match?.items.find(m => m.animal.id === id)?.animal; if (a) openApplyDialog(a); });
@@ -512,7 +545,7 @@ async function go(r) {
   if (r === 'animals') await loadAnimals();
   if (r === 'match') { if (!S.all.length) await loadAnimals(); await loadMatch(); }
   if (r === 'profile') await loadProfile();
-  if (r === 'myapps') await loadMyApps();
+  if (r === 'myapps') { if (!S.all.length) await loadAnimals(); await loadMyApps(); }
   if (r === 'leads') await loadLeads();
   if (r === 'science') await loadArticles();
   if (r === 'orgapps') await loadOrgApps();
