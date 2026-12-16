@@ -59,7 +59,7 @@ function toast(m, k = 'ok', desc) {
   setTimeout(() => { el.style.transition = '.3s'; el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 320); }, 4000);
 }
 /* 图标 / 标识 / 空态 / FAQ（线性 SVG，替代 emoji） */
-function ic(n, s = 16) { const p = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', paw: '<circle cx="7" cy="8" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="17" cy="8" r="2.2"/><path d="M12 12c-3 0-5.5 2.4-5.5 5 0 1.6 1.2 2.6 2.7 2.6 1 0 1.8-.4 2.8-.4s1.8.4 2.8.4c1.5 0 2.7-1 2.7-2.6 0-2.6-2.5-5-5.5-5z"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>', heart: '<path d="M12 20s-7-4.6-9-9c-1.2-2.8.6-6 3.8-6 2 0 3.4 1.2 4.2 2.6C11.8 6.2 13.2 5 15.2 5c3.2 0 5 3.2 3.8 6-2 4.4-9 9-9 9z"/>' }[n] || ''; return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
+function ic(n, s = 16) { const p = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', paw: '<circle cx="7" cy="8" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="17" cy="8" r="2.2"/><path d="M12 12c-3 0-5.5 2.4-5.5 5 0 1.6 1.2 2.6 2.7 2.6 1 0 1.8-.4 2.8-.4s1.8.4 2.8.4c1.5 0 2.7-1 2.7-2.6 0-2.6-2.5-5-5.5-5z"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>', heart: '<path d="M12 20s-7-4.6-9-9c-1.2-2.8.6-6 3.8-6 2 0 3.4 1.2 4.2 2.6C11.8 6.2 13.2 5 15.2 5c3.2 0 5 3.2 3.8 6-2 4.4-9 9-9 9z"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.5-6.5-1.4 1.4M6.9 17.1l-1.4 1.4m0-13 1.4 1.4m10.2 10.2 1.4 1.4"/>' }[n] || ''; return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
 const LOGO = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><circle cx="9.4" cy="13" r="1.1"/><circle cx="14.6" cy="13" r="1.1"/><path d="M12 15.4c-1.5 0-2.6 1.2-2.6 2.4 0 .8.6 1.3 1.3 1.3.5 0 .9-.2 1.3-.2s.8.2 1.3.2c.7 0 1.3-.5 1.3-1.3 0-1.2-1.1-2.4-2.6-2.4z"/></svg>';
 const emptyState = (t, d, btn) => `<div class="emptyx"><svg width="72" height="52" viewBox="0 0 72 52" fill="none" stroke="#7A857C" stroke-width="1.6" stroke-linecap="round"><path d="M10 40c0-14 11-24 26-24s26 10 26 24"/><path d="M10 40h52"/><path d="M22 16l-3-8 8 3M50 16l3-8-8 3"/><path d="M28 32h.01M44 32h.01"/><path d="M32 38c1.5 1.4 6.5 1.4 8 0"/><path d="M6 46h60"/></svg><b>${t}</b><span>${d || ''}</span>${btn || ''}</div>`;
 const FAQ = [['领养需要满足什么硬性条件？', '成年、有稳定住所与收入；租房需房东书面许可；养猫需封窗；家人同意且无严重过敏。平台会在初审与家访逐项核对。'], ['为什么匹配分数高仍可能被拒？', '分数只是排序参考，机构面谈与家访拥有一票否决权；在途申请、跨城安置条件不足等都会导致驳回。'], ['领养后还要接受回访吗？', '要。签约后进入回访期，机构按约定上门或视频回访；虐待、遗弃、转卖将追责并列入黑名单。'], ['可以只助养不领养吗？', '可以。助养承担部分口粮与医疗，动物仍由机构照护；助养期满可优先转为领养。']];
@@ -163,9 +163,9 @@ const enqueue = (t, i) => execute('INSERT INTO review_record(target_type,target_
 
 /* ---------- 动作 ---------- */
 async function saveProfile(f) { await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [session.user.user_id, f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); toast('档案已保存'); go('match'); }
-async function apply(a, reason = '希望领养') { const uid = session.user.user_id; const an = await one('SELECT * FROM animal WHERE id=?', [a.id]); if (!an || an.status !== 'available') return toast('该动物不可申请', 'err'); if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [uid, a.id])) return toast('存在在途申请', 'err'); if (!(await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid]))) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请'); await execute('INSERT INTO adoption_application(user_id,animal_id,reason) VALUES(?,?,?)', [uid, a.id, reason || '希望领养']); toast('申请已提交', 'ok', '机构将在初审后与你联系'); go('myapps'); }
+async function apply(a, reason = '希望领养') { const uid = session.user.user_id; const an = await one('SELECT * FROM animal WHERE id=?', [a.id]); if (!an || an.status !== 'available') return toast('该动物不可申请', 'err'); if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [uid, a.id])) return toast('存在在途申请', 'err'); if (!(await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid]))) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请'); await execute('INSERT INTO adoption_application(user_id,animal_id,reason) VALUES(?,?,?)', [uid, a.id, reason || '希望领养']); toast('申请已提交', 'ok', '机构将在初审后与你联系'); confetti(); go('myapps'); }
 async function trans(ap, act) { if (act === 'reject') { await execute('UPDATE adoption_application SET status="rejected" WHERE id=?', [ap.id]); await execute('UPDATE animal SET status="available" WHERE id=?', [ap.animal_id]); await notify(ap.user_id, 'application_rejected', ap.id); toast('已驳回'); } else if (act === 'resubmit') { if (ap.resubmit_count >= 3) return toast('重提次数已达上限', 'err'); await execute('UPDATE adoption_application SET status="submitted",resubmit_count=resubmit_count+1 WHERE id=?', [ap.id]); toast('已重新提交'); } else { const n = FLOW[ap.status]; if (!n) return toast('当前状态不可流转', 'err'); await execute('UPDATE adoption_application SET status=? WHERE id=?', [n, ap.id]); if (n === 'signing') await execute('UPDATE animal SET status="reserved" WHERE id=?', [ap.animal_id]); if (n === 'adopted') await execute('UPDATE animal SET status="adopted" WHERE id=?', [ap.animal_id]); await notify(ap.user_id, 'application_' + n, ap.id); toast('已推进到 ' + STATUS_NAME[n]); } loadOrgApps(); }
-async function decide(r, pass, reason) { if (!pass && !reason) return toast('驳回必须填写原因', 'err'); await execute('UPDATE review_record SET status=?,reason=? WHERE id=?', [pass ? 'approved' : 'rejected', reason || '', r.id]); if (r.target_type === 'animal') await execute('UPDATE animal SET status=? WHERE id=?', [pass ? 'available' : 'off', r.target_id]); if (r.target_type === 'lead') await execute('UPDATE rescue_lead SET status=? WHERE id=?', [pass ? 'approved' : 'closed', r.target_id]); if (r.target_type === 'org') { await execute('UPDATE organization SET status=? WHERE id=?', [pass ? 'approved' : 'rejected', r.target_id]); if (pass) { const o = await one('SELECT * FROM organization WHERE id=?', [r.target_id]); await execute('UPDATE app_user SET role="org" WHERE user_id=?', [o.user_id]); } } toast(pass ? '审核通过' : '已驳回'); loadReviews(); }
+async function decide(r, pass, reason) { if (!pass && !reason) return toast('驳回必须填写原因', 'err'); await execute('UPDATE review_record SET status=?,reason=? WHERE id=?', [pass ? 'approved' : 'rejected', reason || '', r.id]); if (r.target_type === 'animal') await execute('UPDATE animal SET status=? WHERE id=?', [pass ? 'available' : 'off', r.target_id]); if (r.target_type === 'lead') await execute('UPDATE rescue_lead SET status=? WHERE id=?', [pass ? 'approved' : 'closed', r.target_id]); if (r.target_type === 'org') { await execute('UPDATE organization SET status=? WHERE id=?', [pass ? 'approved' : 'rejected', r.target_id]); if (pass) { const o = await one('SELECT * FROM organization WHERE id=?', [r.target_id]); await execute('UPDATE app_user SET role="org" WHERE user_id=?', [o.user_id]); } } toast(pass ? '审核通过' : '已驳回'); if (pass) confetti(); loadReviews(); }
 async function claim(l) { const org = await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('UPDATE rescue_lead SET status="claimed",org_id=? WHERE id=? AND status="approved"', [org?.id || 1, l.id]); const c = await one('SELECT status FROM rescue_lead WHERE id=?', [l.id]); if (c.status !== 'claimed') return toast('线索已被认领', 'err'); await notify(l.user_id, 'lead_claimed', l.id); toast('认领成功'); loadLeads(); }
 async function submitLead(f) { await execute('INSERT INTO rescue_lead(user_id,category,urgency,city,address,descr,status) VALUES(?,?,?,?,?,?,?)', [session.user.user_id, f.category, f.urgency, f.city, f.address, f.descr, 'pending']); const id = (await one('SELECT MAX(id) m FROM rescue_lead')).m; await enqueue('lead', id); toast('线索已提交，待审核'); go('leads'); }
 async function publishAnimal(f) { const org = await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('INSERT INTO animal(org_id,name,species,breed,age,gender,city,care_level,monthly_cost,tags,status,health,descr) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [org?.id || 1, f.name, f.species, f.breed, f.age, f.gender, f.city || org?.city, f.care_level, f.monthly_cost, JSON.stringify(f.tags), 'pending', f.health, f.descr]); const id = (await one('SELECT MAX(id) m FROM animal')).m; await enqueue('animal', id); toast('已提交审核'); }
@@ -194,6 +194,7 @@ function shell() {
   return `<div id="progress"></div>
   <header class="top"><div class="wrap topin"><a class="brand" href="#/home">${LOGO} 归家 · 领养匹配</a>
   <nav class="menu">${nav().map(([k, t]) => `<a href="#/${k}" class="${S.route === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
+  <button class="tbtn" data-theme-toggle aria-label="切换深浅主题">${ic(document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun', 16)}</button>
   <button class="sbtn" data-cmd>${ic('search', 14)}<span>搜索</span><span class="ck2">⌘K</span></button>
   ${S.role === 'admin' ? `<div class="ports">${[['citizen', '市民门户'], ['org', '机构工作台'], ['admin', '管理后台']].map(([r, t]) => `<button data-port="${r}" class="${vr() === r ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
   <div class="who"><span class="avatar">${esc((S.nickname || '客')[0])}</span><span class="nick">${esc(S.nickname || '访客')}<em>${{ citizen: '市民', org: '机构', admin: '管理员' }[vr()]}</em></span></div></div></header>
@@ -229,6 +230,12 @@ function vHome() {
   </div></section>
   ${feat ? `<section class="sec"><div class="sechead"><div><span class="idx">01 / FEATURED</span><h2>本周之星</h2></div><a class="btn ghost sm" href="#/animal/${feat.id}">查看档案</a></div>
   <div class="feature reveal beam"><div class="fph" style="background-image:url('${ph(feat.photo)}')"></div><div class="fbd"><span class="idx">编辑精选 · EDITOR'S PICK</span><span class="tag">${esc(feat.species)}</span><h3>${esc(feat.name)}</h3><p>${esc(feat.descr)}</p><div class="meta">${esc(feat.breed)} · ${esc(feat.age)} · ${esc(feat.city)} · ${esc(feat.health)}</div><div class="tg">${tags(feat).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><div style="margin-top:18px"><button class="btn" data-apply="${feat.id}">申请领养</button></div></div></div></section>` : ''}
+  <section class="film"><div class="filmsticky">
+  <video muted playsinline preload="auto" src="assets/film.mp4"></video>
+  <div class="filmframes">${S.all.filter(a => a.photo).slice(0, 5).map((a, i) => `<div class="ff ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(a.photo)}')"></div>`).join('')}</div>
+  <div class="filmscrim"></div>
+  <div class="filmcap"><span class="idx">SCROLL FILM · 随滚动播放</span><h2 data-cap>${FILM_CAPS[0]}</h2><div class="filmbar"><i></i></div></div>
+  </div></section>
   <section class="sec"><div class="sechead"><div><span class="idx">02 / ADOPT</span><h2>待领养动物</h2></div><a class="btn ghost sm" href="#/animals">全部 ${S.counts?.available ?? 0} 只</a></div>
   <div class="grid">${S.animals.slice(0, 8).map(acard).join('')}</div></section>
   <section class="sec"><div class="sechead"><div><span class="idx">03 / PROCESS</span><h2>领养六阶段</h2></div></div>${steps()}</section>
@@ -324,6 +331,46 @@ function initCarousel() {
   hero.addEventListener('pointerleave', arm);
   arm();
 }
+/* 趣味：标题解码揭示（Magic UI text-animate 等价） */
+function scramble(el) {
+  if (el.dataset.done) return; el.dataset.done = '1';
+  const target = el.textContent; if (document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const pool = '领养匹配归家▮▯·+*／'; const t0 = performance.now(); const dur = 700;
+  const step = n => { const k = Math.min(1, (n - t0) / dur); const keep = Math.floor(target.length * k);
+    el.textContent = target.slice(0, keep) + [...target.slice(keep)].map(c => c === ' ' || c === '，' ? c : pool[Math.floor(Math.random() * pool.length)]).join('');
+    if (k < 1) requestAnimationFrame(step); else el.textContent = target; };
+  requestAnimationFrame(step);
+}
+/* 趣味：彩带 confetti（申请提交 / 审核通过时） */
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const cv = document.createElement('canvas'); cv.id = 'confetti'; document.body.appendChild(cv);
+  const ctx = cv.getContext('2d'); cv.width = innerWidth; cv.height = innerHeight;
+  const cols = ['#35B583', '#7FD6AE', '#E3B054', '#E2705A', '#E9E4D8'];
+  const ps = Array.from({ length: 140 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .5, y: innerHeight * .35, vx: (Math.random() - .5) * 9, vy: -Math.random() * 11 - 3, w: 6 + Math.random() * 6, h: 4 + Math.random() * 6, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const t0 = performance.now();
+  const tick = n => { const t = (n - t0) / 1000; ctx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => { p.vy += .28; p.x += p.vx; p.y += p.vy; p.r += p.vr; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.max(0, 1 - t / 2.4); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
+    if (t < 2.5) requestAnimationFrame(tick); else cv.remove(); };
+  requestAnimationFrame(tick);
+}
+/* 滚轮驱动影片：有 film.mp4 时 scrub 视频 currentTime，否则用真实照片帧兜底 */
+const FILM_CAPS = ['它曾在街头流浪。', '一次领养，改变两条生命。', '现在，轮到你了。'];
+function initFilm() {
+  const film = document.querySelector('.film'); if (!film) return;
+  const video = film.querySelector('video'); const frames = [...film.querySelectorAll('.ff')];
+  const cap = film.querySelector('[data-cap]'); const bar = film.querySelector('.filmbar i');
+  if (video) { video.addEventListener('loadeddata', () => { video.classList.add('ready'); film.querySelector('.filmframes').style.display = 'none'; }); video.addEventListener('error', () => { video.style.display = 'none'; }); }
+  const scrub = () => {
+    const rect = film.getBoundingClientRect(); const total = film.offsetHeight - innerHeight; if (total <= 0) return;
+    const p = Math.min(1, Math.max(0, -rect.top / total));
+    if (video && video.readyState >= 1 && video.duration) { video.currentTime = p * video.duration; }
+    else if (frames.length) { const idx = Math.min(frames.length - 1, Math.floor(p * frames.length)); frames.forEach((f, k) => f.classList.toggle('on', k === idx)); }
+    if (cap) cap.textContent = FILM_CAPS[Math.min(2, Math.floor(p * 3))];
+    if (bar) bar.style.width = (p * 100) + '%';
+  };
+  window.__filmScrub = scrub; scrub();
+}
 function render() {
   root.innerHTML = shell();
   const v = document.getElementById('view');
@@ -339,9 +386,11 @@ function render() {
       if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); else io.observe(el);
     });
     v.querySelectorAll('.grid .reveal,.mgrid .reveal,.sci .reveal,.steps .reveal').forEach((el, i) => { el.style.transitionDelay = (i % 8) * 55 + 'ms'; });
+    v.querySelectorAll('.sechead h2,.phead h1').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) scramble(el); });
   };
   fx(); setTimeout(fx, 400);
   initCarousel();
+  initFilm();
   if (S._lastRoute !== S.route) { window.scrollTo({ top: 0 }); S._lastRoute = S.route; }
 }
 function countUp(el, t) { const dec = String(t).includes('.') ? 1 : 0; el.textContent = t.toFixed(dec); if (document.hidden) return; const t0 = performance.now(); const step = n => { const k = Math.min(1, (n - t0) / 950); const e = 1 - Math.pow(1 - k, 3); el.textContent = (t * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
@@ -357,6 +406,7 @@ function bind() {
   on('[data-apply]', 'click', e => { const id = +e.currentTarget.dataset.apply; const a = S.all.find(x => x.id === id) || S.detail || S.match?.items.find(m => m.animal.id === id)?.animal; if (a) openApplyDialog(a); });
   on('[data-cmd]', 'click', openCmd);
   on('[data-port]', 'click', e => { S.viewRole = e.currentTarget.dataset.port; render(); });
+  on('[data-theme-toggle]', 'click', () => { const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = cur; try { localStorage.setItem('gj-theme', cur); } catch (e) {} render(); });
   on('#rematch', 'click', () => loadMatch().then(render));
   on('#fillExample', 'click', async () => { const f = EXAMPLE.profile; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [session.user.user_id, f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); loadMatch().then(render); });
   on('#saveProfile', 'click', () => saveProfile({ city: val('pCity'), housing_type: val('pHousing'), sealed_window: ck('pSealed'), landlord_ok: ck('pLandlord'), hours_per_day: +val('pHours'), monthly_budget: +val('pBudget'), exp_years: +val('pExp'), family_agree: ck('pAgree'), no_allergy: ck('pAllergy'), has_infant: ck('pInfant'), cross_city_ok: 0, preferred_species: val('pSpecies'), pref_tags: val('pTags').split(',').map(x => x.trim()).filter(Boolean) }));
@@ -435,6 +485,8 @@ function initMotion() {
 }
 let lastY = 0;
 export async function mount(el) {
+  let th = 'dark'; try { th = localStorage.getItem('gj-theme') || 'dark'; } catch (e) {}
+  document.documentElement.dataset.theme = th;
   root = el;
   el.style.setProperty('visibility', 'visible', 'important');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -444,7 +496,7 @@ export async function mount(el) {
   session = await resp.json();
   await initDb(); await ensureUser();
   window.addEventListener('hashchange', parseHash);
-  window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); }); const y = scrollY; const top = document.querySelector('.top'); if (top) { if (y > lastY && y > 300) top.classList.add('hide'); else top.classList.remove('hide'); } lastY = y; }, { passive: true });
+  window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); }); const y = scrollY; const top = document.querySelector('.top'); if (top) { if (y > lastY && y > 300) top.classList.add('hide'); else top.classList.remove('hide'); } lastY = y; if (window.__filmScrub) window.__filmScrub(); document.querySelectorAll('.sechead h2,.phead h1').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) scramble(el); }); }, { passive: true });
   parseHash();
   const hideBoot = () => { const s = document.getElementById('tiana-startup'); if (s) s.remove(); };
   hideBoot(); setTimeout(hideBoot, 300); setTimeout(hideBoot, 1200);
