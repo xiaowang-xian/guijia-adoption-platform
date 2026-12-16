@@ -55,6 +55,8 @@ let toastBox = null;
 const EMO = p => 'assets/emoji/' + p + '.svg';
 const PAW = '<img class="paw" src="' + EMO('paw-prints') + '" alt="">';
 const HEART = '<img class="paw" src="' + EMO('red-heart') + '" alt="">';
+const CUR_PAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#2F9E6E" stroke="#F6F2EA" stroke-width="1.5"><ellipse cx="6.4" cy="8" rx="2.5" ry="3.2"/><ellipse cx="12" cy="6.2" rx="2.5" ry="3.2"/><ellipse cx="17.6" cy="8" rx="2.5" ry="3.2"/><path d="M12 11c-3.8 0-6.9 2.8-6.9 5.7 0 1.9 1.5 3.2 3.4 3.2 1.2 0 2.3-.5 3.5-.5s2.3.5 3.5.5c1.9 0 3.4-1.3 3.4-3.2C18.9 13.8 15.8 11 12 11z"/></g><circle cx="9.6" cy="14.6" r="1.2" fill="rgba(255,255,255,.5)"/></svg>';
+const CUR_HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
 function toast(m, k = 'ok', desc) {
   if (!toastBox) { toastBox = document.createElement('div'); toastBox.id = 'toasts'; document.body.appendChild(toastBox); }
   const el = document.createElement('div'); el.className = 'tst ' + k;
@@ -558,7 +560,7 @@ function initMotion() {
   if (!matchMedia('(pointer:fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   document.body.classList.add('cur-on');
   const cur = document.createElement('div'); cur.id = 'cur';
-  cur.innerHTML = '<i class="pawcur">' + PAW + '</i><i class="mood">' + HEART + '</i><i class="bub"><span>查看</span></i>';
+  cur.innerHTML = '<i class="pawcur">' + CUR_PAW + '</i><i class="mood">' + CUR_HEART + '</i><i class="bub"><span>查看</span></i>';
   document.body.appendChild(cur);
   const paw = cur.querySelector('.pawcur'), bub = cur.querySelector('.bub');
   let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, tilt = 0, tiltT = 0, sc = 1, px = mx, py = my, lfx = mx, lfy = my, lft = 0, side = 1;
@@ -569,6 +571,7 @@ function initMotion() {
   let tiltEl = null, magEl = null, lastSt = '';
   addEventListener('pointermove', e => {
     mx = e.clientX; my = e.clientY;
+    if (!(e.target.closest && e.target.closest('input,textarea,select'))) document.body.classList.remove('typing');
     const dx = mx - px, dy = my - py; px = mx; py = my;
     tiltT = Math.max(-26, Math.min(26, dx * 1.2));
     const now = performance.now();
@@ -598,8 +601,8 @@ function initMotion() {
   }, { passive: true });
   addEventListener('pointerdown', () => { cur.classList.add('down'); sc = .78; paint(); });
   addEventListener('pointerup', () => { cur.classList.remove('down'); sc = lastSt === 'view' ? 1.28 : lastSt === 'hot' ? 1.12 : 1; paint(); });
-  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input,textarea,select')) cur.style.opacity = 0; });
-  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('input,textarea,select')) cur.style.opacity = 1; });
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input,textarea,select')) document.body.classList.add('typing'); });
+  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('input,textarea,select')) document.body.classList.remove('typing'); });
   document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl.classList.remove('lit'); } if (magEl) magEl.style.transform = ''; tiltEl = magEl = null; });
   addEventListener('click', e => {
     const b = e.target.closest ? e.target.closest('.btn') : null; if (!b) return;
