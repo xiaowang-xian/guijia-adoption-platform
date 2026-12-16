@@ -7,8 +7,27 @@ import { matchOne, EXAMPLE, GRADE_NAME } from './matching.js';
 
 /* ---------- 运行时 / DB ---------- */
 let conn = null, session = null, execute = null;
+let cacheEpoch = 0;
+const dataCache = new Map();
 const arg = v => v == null ? { type: 'null' } : typeof v === 'number' ? (Number.isInteger(v) ? { type: 'integer', value: String(v) } : { type: 'float', value: v }) : typeof v === 'boolean' ? { type: 'integer', value: v ? '1' : '0' } : { type: 'text', value: String(v) };
 const parseRows = r => { const c = (r.cols || []).map(x => x.name); return (r.rows || []).map(row => { const o = {}; c.forEach((k, i) => { const cell = row[i]; o[k] = !cell || cell.type === 'null' ? null : cell.type === 'integer' ? Number(cell.value) : cell.value; }); return o; }); };
+function invalidateDataCache() { cacheEpoch += 1; dataCache.clear(); }
+async function cached(key, loader, ttl = 15000) {
+  const epoch = cacheEpoch;
+  const hit = dataCache.get(key);
+  if (hit?.expiresAt > Date.now()) return hit.value;
+  if (hit?.promise) return hit.promise;
+  const promise = Promise.resolve().then(loader);
+  dataCache.set(key, { promise, expiresAt: 0 });
+  try {
+    const value = await promise;
+    if (epoch === cacheEpoch) dataCache.set(key, { value, expiresAt: Date.now() + ttl });
+    return value;
+  } catch (err) {
+    if (epoch === cacheEpoch && dataCache.get(key)?.promise === promise) dataCache.delete(key);
+    throw err;
+  }
+}
 async function initDb() {
   const auth = window.tiana.auth;
   if (typeof auth?.getAccessToken !== 'function') throw new Error('auth runtime not ready');
@@ -21,22 +40,30 @@ async function initDb() {
     const b = await res.json(); const st = b.results?.[0];
     if (st?.type === 'error') throw new Error(st.error?.message || 'db rejected');
     if (st?.type !== 'ok' || st.response?.type !== 'execute') throw new Error('SQL outcome unavailable');
-    return parseRows(st.response.result);
+    const rows = parseRows(st.response.result);
+    if (/^\s*(INSERT|UPDATE|DELETE|REPLACE|ALTER|CREATE|DROP)\b/i.test(sql)) invalidateDataCache();
+    return rows;
   };
-  const migrations = [
-    'ALTER TABLE app_user ADD COLUMN avatar INTEGER DEFAULT 0',
-    'ALTER TABLE adoption_application ADD COLUMN profile_snapshot TEXT',
-    'ALTER TABLE adoption_application ADD COLUMN reject_reason TEXT',
-    'ALTER TABLE animal ADD COLUMN size TEXT',
-    'ALTER TABLE animal ADD COLUMN neutered INTEGER DEFAULT 0',
-    'ALTER TABLE animal ADD COLUMN vaccinated INTEGER DEFAULT 0'
-  ];
+  const columns = async table => {
+    try { return new Set((await execute(`SELECT name FROM pragma_table_info('${table}')`)).map(r => r.name)); }
+    catch { return new Set(); }
+  };
+  const [userCols, applicationCols, animalCols] = await Promise.all([
+    columns('app_user'), columns('adoption_application'), columns('animal')
+  ]);
+  const migrations = [];
+  if (!userCols.has('avatar')) migrations.push('ALTER TABLE app_user ADD COLUMN avatar INTEGER DEFAULT 0');
+  if (!applicationCols.has('profile_snapshot')) migrations.push('ALTER TABLE adoption_application ADD COLUMN profile_snapshot TEXT');
+  if (!applicationCols.has('reject_reason')) migrations.push('ALTER TABLE adoption_application ADD COLUMN reject_reason TEXT');
+  if (!animalCols.has('size')) migrations.push('ALTER TABLE animal ADD COLUMN size TEXT');
+  if (!animalCols.has('neutered')) migrations.push('ALTER TABLE animal ADD COLUMN neutered INTEGER DEFAULT 0');
+  if (!animalCols.has('vaccinated')) migrations.push('ALTER TABLE animal ADD COLUMN vaccinated INTEGER DEFAULT 0');
   for (const sql of migrations) { try { await execute(sql); } catch (e) { /* 列已存在 */ } }
 }
 const one = async (s, a) => (await execute(s, a))[0] || null;
 
 /* ---------- 状态 ---------- */
-const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0 };
+const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, profileLoaded: false, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0, routeLoaded: {} };
 const FLOW = { submitted: 'first_passed', first_passed: 'interview', interview: 'home_check', home_check: 'signing', signing: 'adopted', adopted: 'followup', followup: 'archived' };
 const FAV_KEY = 'gj_favs';
 const FAV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
@@ -123,7 +150,9 @@ function saveCurrentSearch() {
 }
 function applySavedSearch(id) {
   const item = getSavedSearches().find(x => x.id === id); if (!item) return;
-  applySearchState(item.state); loadAnimals().then(() => { render(); writeAnimalQuery(); });
+  applySearchState(item.state);
+  const ready = S.all.length ? Promise.resolve(deriveAnimalList()) : loadAnimals();
+  ready.then(() => { render(); writeAnimalQuery(); });
 }
 function removeSavedSearch(id) { setSavedSearches(getSavedSearches().filter(x => x.id !== id)); render(); }
 const STATUS_NAME = { submitted: '已提交', first_passed: '初审通过', interview: '面谈', home_check: '家访', signing: '签约', adopted: '已领养', followup: '回访', archived: '归档', rejected: '已驳回', withdrawn: '已撤回', pending: '待审核', approved: '已通过', claimed: '已认领', processing: '处理中', resolved: '已解决', closed: '已关闭', available: '待领养', reserved: '已预订', off: '暂不开放' };
@@ -244,37 +273,97 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- 加载 ---------- */
-async function loadCounts() { const c = async t => (await one(`SELECT COUNT(*) c FROM ${t}`)).c; S.counts = { animals: await c('animal'), available: (await one('SELECT COUNT(*) c FROM animal WHERE status="available"')).c, leads: await c('rescue_lead'), apps: await c('adoption_application'), adopted: (await one('SELECT COUNT(*) c FROM adoption_application WHERE status IN ("adopted","followup","archived")')).c, articles: await c('article'), pending: (await one('SELECT COUNT(*) c FROM review_record WHERE status="pending"')).c }; }
-async function loadAnimals() { S.all = await execute('SELECT * FROM animal ORDER BY id'); let sql = 'SELECT * FROM animal WHERE status="available"'; const a = []; if (S.filter.species) { sql += ' AND species=?'; a.push(S.filter.species); } if (S.filter.city) { sql += ' AND city=?'; a.push(S.filter.city); } if (S.q) { sql += ' AND (name LIKE ? OR breed LIKE ?)'; a.push('%' + S.q + '%', '%' + S.q + '%'); } S.animals = await execute(sql + ' ORDER BY id', a); }
-async function loadProfile() { S.profile = uid() ? await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid()]) : null; }
+async function loadCounts() {
+  S.counts = await cached('counts', async () => {
+    const row = await one(`SELECT
+      (SELECT COUNT(*) FROM animal) AS animals,
+      (SELECT COUNT(*) FROM animal WHERE status="available") AS available,
+      (SELECT COUNT(*) FROM rescue_lead) AS leads,
+      (SELECT COUNT(*) FROM adoption_application) AS apps,
+      (SELECT COUNT(*) FROM adoption_application WHERE status IN ("adopted","followup","archived")) AS adopted,
+      (SELECT COUNT(*) FROM article) AS articles,
+      (SELECT COUNT(*) FROM review_record WHERE status="pending") AS pending`);
+    return {
+      animals: row.animals, available: row.available, leads: row.leads, apps: row.apps,
+      adopted: row.adopted, articles: row.articles, pending: row.pending
+    };
+  }, 15000);
+}
+function matchBaseAnimal(a) {
+  const f = S.filter;
+  if (a.status !== 'available') return false;
+  if (f.species && a.species !== f.species) return false;
+  if (f.city && a.city !== f.city) return false;
+  if (S.q) {
+    const q = S.q.trim().toLowerCase();
+    if (q && !`${a.name || ''} ${a.breed || ''}`.toLowerCase().includes(q)) return false;
+  }
+  return true;
+}
+function deriveAnimalList() { S.animals = (S.all || []).filter(matchBaseAnimal); }
+async function loadAnimals() {
+  S.all = await cached('animals', () => execute('SELECT * FROM animal ORDER BY id'), 15000);
+  deriveAnimalList();
+}
+async function loadProfile() {
+  S.profileLoaded = false;
+  S.profile = uid() ? await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid()]) : null;
+  S.profileLoaded = true;
+}
+async function loadOrganizations() {
+  return cached('organizations', () => execute('SELECT * FROM organization'), 30000);
+}
 async function loadMatch() {
   await loadProfile();
   if (!S.profile) { S.match = { cold: true, items: [] }; return; }
+  if (!S.all.length) await loadAnimals();
   const p = { ...S.profile, pref_tags: JSON.parse(S.profile.pref_tags || '[]') };['sealed_window', 'landlord_ok', 'family_agree', 'no_allergy', 'has_infant', 'cross_city_ok'].forEach(k => p[k] = !!p[k]);
+  const [orgs, activeApplications] = await Promise.all([
+    loadOrganizations(),
+    uid() ? execute('SELECT animal_id FROM adoption_application WHERE user_id=? AND status NOT IN ("rejected","withdrawn","archived")', [uid()]) : []
+  ]);
+  const orgMap = new Map(orgs.map(o => [o.id, o]));
+  const pendingAnimalIds = new Set(activeApplications.map(x => x.animal_id));
   const items = [];
-  for (const a of S.all.length ? S.all : await execute('SELECT * FROM animal')) {
+  for (const a of S.all) {
     if (a.status !== 'available') continue;
-    const org = await one('SELECT * FROM organization WHERE id=?', [a.org_id]) || {};
-    const pend = uid() ? !!(await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [uid(), a.id])) : false;
+    const org = orgMap.get(a.org_id) || {};
+    const pend = pendingAnimalIds.has(a.id);
     const r = matchOne(p, { ...a, tags: tags(a) }, org, p.city === a.city ? 8 : 50, pend);
     if (r) { r.animal = { ...a, tags: tags(a) }; items.push(r); }
   }
   items.sort((x, y) => y.total - x.total); S.match = { cold: false, items };
 }
 async function loadMyApps() { S.myapps = uid() ? await execute('SELECT * FROM adoption_application WHERE user_id=? ORDER BY id DESC', [uid()]) : []; }
-async function loadLeads() { S.leads = await execute('SELECT * FROM rescue_lead WHERE status IN ("approved","claimed","processing","resolved") ORDER BY CASE urgency WHEN "危急" THEN 0 WHEN "紧急" THEN 1 ELSE 2 END, id DESC'); }
-async function loadArticles() { S.articles = await execute('SELECT * FROM article WHERE status="published" ORDER BY top DESC, id'); }
+async function loadLeads() { S.leads = await cached('leads', () => execute('SELECT * FROM rescue_lead WHERE status IN ("approved","claimed","processing","resolved") ORDER BY CASE urgency WHEN "危急" THEN 0 WHEN "紧急" THEN 1 ELSE 2 END, id DESC'), 10000); }
+async function loadArticles() { S.articles = await cached('articles', () => execute('SELECT * FROM article WHERE status="published" ORDER BY top DESC, id'), 30000); }
 async function loadOrgApps() {
-  const apps = await execute('SELECT * FROM adoption_application ORDER BY id DESC');
+  if (!S.all.length) await loadAnimals();
+  const [apps, users, profiles] = await Promise.all([
+    execute('SELECT * FROM adoption_application ORDER BY id DESC'),
+    execute('SELECT user_id,nickname,avatar FROM app_user'),
+    execute('SELECT * FROM adopter_profile')
+  ]);
+  const animalMap = new Map(S.all.map(a => [a.id, a]));
+  const userMap = new Map(users.map(u => [u.user_id, u]));
+  const profileMap = new Map(profiles.map(p => [p.user_id, p]));
   for (const ap of apps) {
-    ap.animal = S.all.find(a => a.id === ap.animal_id) || await one('SELECT * FROM animal WHERE id=?', [ap.animal_id]);
-    ap.applicant = await one('SELECT nickname,avatar FROM app_user WHERE user_id=?', [ap.user_id]);
-    ap.profile = await one('SELECT * FROM adopter_profile WHERE user_id=?', [ap.user_id]);
+    ap.animal = animalMap.get(ap.animal_id) || { id: ap.animal_id };
+    ap.applicant = userMap.get(ap.user_id) || { nickname: ap.user_id, avatar: 0 };
+    ap.profile = profileMap.get(ap.user_id) || null;
   }
   S.orgapps = apps;
 }
 async function loadReviews() { S.reviews = await execute('SELECT * FROM review_record WHERE status="pending" ORDER BY id'); }
-async function loadStats() { await loadCounts(); S.stats = { byStatus: await execute('SELECT status, COUNT(*) c FROM adoption_application GROUP BY status'), bySpecies: await execute('SELECT species, COUNT(*) c FROM animal GROUP BY species'), byCare: await execute('SELECT care_level, COUNT(*) c FROM animal GROUP BY care_level') }; }
+async function loadStats() {
+  await loadCounts();
+  const [byStatus, bySpecies, byCare] = await Promise.all([
+    execute('SELECT status, COUNT(*) c FROM adoption_application GROUP BY status'),
+    execute('SELECT species, COUNT(*) c FROM animal GROUP BY species'),
+    execute('SELECT care_level, COUNT(*) c FROM animal GROUP BY care_level')
+  ]);
+  S.stats = { byStatus, bySpecies, byCare };
+}
 /* ---------- 账号体系：显式登录 / 注册 / 切换 / 退出，默认不登录 ---------- */
 const ACC_KEY = 'gj_accounts', CUR_KEY = 'gj_current', GUEST_KEY = 'gj_guest';
 const ROLE_NAME = { citizen: '市民', org: '机构', admin: '管理员', guest: '访客', none: '未登录' };
@@ -285,6 +374,8 @@ const FACE_FILES = ['cat-face', 'dog-face', 'rabbit-face', 'bear-face'];
 const faceSVG = (i, s = 30) => `<img src="${EMO(FACE_FILES[(+i || 0) % 4])}" width="${s}" height="${s}" alt="">`;
 async function loadAccount() {
   S.accounts = getAccounts();
+  S.notifs = []; S.unread = 0; S.myapps = []; S.profile = null; S.profileLoaded = false;
+  S.orgapps = []; S.reviews = []; S.match = null; S.routeLoaded = {};
   const cur = localStorage.getItem(CUR_KEY);
   if (cur) { const u = await one('SELECT * FROM app_user WHERE user_id=?', [cur]); if (u) { S.uid = u.user_id; S.role = u.role; S.nickname = u.nickname; S.avatar = u.avatar || 0; return; } }
   S.uid = null; S.avatar = 0;
@@ -370,7 +461,7 @@ const NOTIF_META = {
 };
 async function loadNotifs() {
   if (!uid()) { S.notifs = []; S.unread = 0; return; }
-  S.notifs = await execute('SELECT * FROM notification WHERE user_id=? ORDER BY id DESC LIMIT 20', [uid()]);
+  S.notifs = await cached(`notifs:${uid()}`, () => execute('SELECT * FROM notification WHERE user_id=? ORDER BY id DESC LIMIT 20', [uid()]), 5000);
   S.unread = S.notifs.filter(n => !n.read).length;
 }
 async function readNotif(n) {
@@ -892,12 +983,12 @@ const $ = id => document.getElementById(id); const val = id => $(id)?.value ?? '
 function bind() {
   document.querySelectorAll('.acard,.mcard,.scard,.feature,.chart').forEach(c => { if (!c.querySelector(':scope > .glare')) c.insertAdjacentHTML('beforeend', '<i class="glare"></i>'); });
   const on = (s, ev, fn) => document.querySelectorAll(s).forEach(el => el.addEventListener(ev, fn));
-  on('#fSpecies', 'change', e => { S.filter.species = e.target.value; loadAnimals().then(() => { render(); writeAnimalQuery(); }); });
-  on('#fCity', 'change', e => { S.filter.city = e.target.value; loadAnimals().then(() => { render(); writeAnimalQuery(); }); });
-  on('#fQ', 'change', e => { S.q = e.target.value; loadAnimals().then(() => { render(); writeAnimalQuery(); }); });
+  on('#fSpecies', 'change', e => { S.filter.species = e.target.value; deriveAnimalList(); render(); writeAnimalQuery(); });
+  on('#fCity', 'change', e => { S.filter.city = e.target.value; deriveAnimalList(); render(); writeAnimalQuery(); });
+  on('#fQ', 'change', e => { S.q = e.target.value; deriveAnimalList(); render(); writeAnimalQuery(); });
   const facetMap = { fGender: 'gender', fCare: 'care', fNeutered: 'neutered', fVaccinated: 'vaccinated', fSize: 'size', fWindow: 'window' };
   Object.keys(facetMap).forEach(id => on('#' + id, 'change', e => { S.filter[facetMap[id]] = e.target.value; render(); writeAnimalQuery(); }));
-  on('#fReset', 'click', () => { applySearchState(); loadAnimals().then(() => { render(); writeAnimalQuery(); }); });
+  on('#fReset', 'click', () => { applySearchState(); deriveAnimalList(); render(); writeAnimalQuery(); });
   on('#fFav', 'click', () => { S.favOnly = !S.favOnly; render(); writeAnimalQuery(); });
   on('#saveSearch', 'click', saveCurrentSearch);
   on('[data-search-apply]', 'click', e => applySavedSearch(+e.currentTarget.dataset.searchApply));
@@ -959,29 +1050,57 @@ function bind() {
   on('[data-app-resubmit]', 'click', e => resubmitApp(+e.currentTarget.dataset.appResubmit));
   on('[data-decide]', 'click', e => { const r = S.reviews.find(x => x.id === +e.currentTarget.dataset.decide); const pass = e.currentTarget.dataset.pass === '1'; if (pass) decide(r, true, ''); else openReasonDialog(r); });
 }
+let routeSeq = 0, detailSeq = 0, articleSeq = 0;
+function routeHasImmediateData(r) {
+  if (S.routeLoaded[r]) return true;
+  switch (r) {
+    case 'home': return !!(S.counts && S.all.length && S.articles.length);
+    case 'animals': return S.all.length > 0;
+    case 'match': return !!S.match;
+    case 'profile': return S.profileLoaded;
+    case 'leads': return S.leads.length > 0;
+    case 'science': return S.articles.length > 0;
+    case 'stats': return !!S.stats;
+    default: return false;
+  }
+}
 async function go(r) {
+  const seq = ++routeSeq;
   S.route = r;
   S.nopen = false;
-  S.routeLoading = true;
+  S.routeLoading = !routeHasImmediateData(r);
   render();
   try {
-    if (S.uid) await loadNotifs();
-    if (r === 'home') { await loadCounts(); await loadAnimals(); await loadArticles(); }
-    if (r === 'animals') await loadAnimals();
-    if (r === 'match') { if (!S.all.length) await loadAnimals(); await loadMatch(); }
-    if (r === 'profile') await loadProfile();
-    if (r === 'myapps') { if (!S.all.length) await loadAnimals(); await Promise.all([loadMyApps(), loadProfile()]); }
-    if (r === 'leads') await loadLeads();
-    if (r === 'science') await loadArticles();
-    if (r === 'orgapps') { if (!S.all.length) await loadAnimals(); await loadOrgApps(); }
-    if (r === 'review') await loadReviews();
-    if (r === 'stats') await loadStats();
+    const jobs = [];
+    if (S.uid) jobs.push(loadNotifs().catch(() => {}));
+    const loaders = {
+      home: () => Promise.all([loadCounts(), loadAnimals(), loadArticles()]),
+      animals: loadAnimals,
+      match: loadMatch,
+      profile: loadProfile,
+      myapps: async () => {
+        if (!S.all.length) await loadAnimals();
+        await Promise.all([loadMyApps(), loadProfile()]);
+      },
+      leads: loadLeads,
+      science: loadArticles,
+      orgapps: loadOrgApps,
+      review: loadReviews,
+      stats: loadStats
+    };
+    if (loaders[r]) jobs.push(Promise.resolve().then(loaders[r]));
+    await Promise.all(jobs);
+    if (seq !== routeSeq) return;
+    S.routeLoaded[r] = true;
   } catch (err) {
+    if (seq !== routeSeq) return;
     console.error('route load failed', r, err);
     toast('页面数据加载失败，请稍后重试', 'err');
   } finally {
-    S.routeLoading = false;
-    render();
+    if (seq === routeSeq) {
+      S.routeLoading = false;
+      render();
+    }
   }
 }
 async function parseHash() {
@@ -990,35 +1109,57 @@ async function parseHash() {
   const [r, id] = path.split('/');
   if (r === 'animals') applyAnimalQuery(query || '');
   if (r === 'animal' && id) {
+    const animalId = +id;
+    const seq = ++detailSeq;
+    const cachedAnimal = S.all.find(a => a.id === animalId) || null;
     S.route = 'animal';
-    S.routeLoading = true;
+    S.detail = S.detail?.id === animalId ? S.detail : cachedAnimal;
+    S.detailOrg = S.detailOrg?.id && S.detail?.org_id === S.detailOrg.id ? S.detailOrg : null;
+    S.routeLoading = !S.detail;
     render();
     try {
-      const a = await one('SELECT * FROM animal WHERE id=?', [+id]);
-      const org = a ? await one('SELECT * FROM organization WHERE id=?', [a.org_id]) : null;
-      S.detail = a; S.detailOrg = org;
+      const [fresh, orgs] = await Promise.all([
+        one('SELECT * FROM animal WHERE id=?', [animalId]),
+        loadOrganizations().catch(() => []),
+        S.all.length ? Promise.resolve() : loadAnimals().catch(() => {})
+      ]);
+      if (seq !== detailSeq) return;
+      S.detail = fresh || S.detail;
+      const orgId = S.detail?.org_id;
+      S.detailOrg = orgs.find(o => o.id === orgId) || null;
     } catch (err) {
+      if (seq !== detailSeq) return;
       console.error('animal load failed', err);
       toast('动物详情加载失败，请稍后重试', 'err');
     } finally {
-      S.routeLoading = false;
-      render();
+      if (seq === detailSeq) {
+        S.routeLoading = false;
+        render();
+      }
     }
-    if (!S.all.length) loadAnimals().then(() => { if (S.route === 'animal') render(); });
     return;
   }
   if (r === 'article' && id) {
+    const articleId = +id;
+    const seq = ++articleSeq;
+    const cachedArticle = S.articles.find(a => a.id === articleId) || null;
     S.route = 'article';
-    S.routeLoading = true;
+    S.article = S.article?.id === articleId ? S.article : cachedArticle;
+    S.routeLoading = !S.article;
     render();
     try {
-      S.article = await one('SELECT * FROM article WHERE id=?', [+id]);
+      const fresh = await one('SELECT * FROM article WHERE id=?', [articleId]);
+      if (seq !== articleSeq) return;
+      S.article = fresh || S.article;
     } catch (err) {
+      if (seq !== articleSeq) return;
       console.error('article load failed', err);
       toast('文章加载失败，请稍后重试', 'err');
     } finally {
-      S.routeLoading = false;
-      render();
+      if (seq === articleSeq) {
+        S.routeLoading = false;
+        render();
+      }
     }
     return;
   }
@@ -1125,6 +1266,7 @@ export async function mount(el) {
   window.addEventListener('hashchange', parseHash);
   window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); }); const y = scrollY; const top = document.querySelector('.top'); if (top) { if (y > lastY && y > 300) top.classList.add('hide'); else top.classList.remove('hide'); } lastY = y; if (window.__filmScrub) window.__filmScrub(); document.querySelectorAll('.sechead h2,.phead h1').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) scramble(el); }); }, { passive: true });
   parseHash();
+  if (S.uid) loadNotifs().then(() => render()).catch(() => {});
   if (S.role === 'none') openLogin();
   const hideBoot = () => { const s = document.getElementById('tiana-startup'); if (s) s.remove(); };
   hideBoot(); setTimeout(hideBoot, 300); setTimeout(hideBoot, 1200);
