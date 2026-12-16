@@ -52,8 +52,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const tags = a => { try { return JSON.parse(a.tags || '[]'); } catch { return []; } };
 const ph = p => p ? 'assets/' + p : '';
 let toastBox = null;
-const PAW = '<svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="6.6" cy="8.2" rx="2.3" ry="3"/><ellipse cx="12" cy="6.4" rx="2.3" ry="3"/><ellipse cx="17.4" cy="8.2" rx="2.3" ry="3"/><path d="M12 11c-3.6 0-6.6 2.7-6.6 5.5 0 1.8 1.4 3 3.2 3 1.2 0 2.2-.5 3.4-.5s2.2.5 3.4.5c1.8 0 3.2-1.2 3.2-3C18.6 13.7 15.6 11 12 11z"/></svg>';
-const HEART = '<svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
+const EMO = p => 'assets/emoji/' + p + '.svg';
+const PAW = '<img class="paw" src="' + EMO('paw-prints') + '" alt="">';
+const HEART = '<img class="paw" src="' + EMO('red-heart') + '" alt="">';
 function toast(m, k = 'ok', desc) {
   if (!toastBox) { toastBox = document.createElement('div'); toastBox.id = 'toasts'; document.body.appendChild(toastBox); }
   const el = document.createElement('div'); el.className = 'tst ' + k;
@@ -62,8 +63,8 @@ function toast(m, k = 'ok', desc) {
   setTimeout(() => { el.style.transition = '.3s'; el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 320); }, 4000);
 }
 /* 图标 / 标识 / 空态 / FAQ（线性 SVG，替代 emoji） */
-function ic(n, s = 16) { const p = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', paw: '<circle cx="7" cy="8" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="17" cy="8" r="2.2"/><path d="M12 12c-3 0-5.5 2.4-5.5 5 0 1.6 1.2 2.6 2.7 2.6 1 0 1.8-.4 2.8-.4s1.8.4 2.8.4c1.5 0 2.7-1 2.7-2.6 0-2.6-2.5-5-5.5-5z"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>', heart: '<path d="M12 20s-7-4.6-9-9c-1.2-2.8.6-6 3.8-6 2 0 3.4 1.2 4.2 2.6C11.8 6.2 13.2 5 15.2 5c3.2 0 5 3.2 3.8 6-2 4.4-9 9-9 9z"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.5-6.5-1.4 1.4M6.9 17.1l-1.4 1.4m0-13 1.4 1.4m10.2 10.2 1.4 1.4"/>' }[n] || ''; return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
-const LOGO = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><circle cx="9.4" cy="13" r="1.1"/><circle cx="14.6" cy="13" r="1.1"/><path d="M12 15.4c-1.5 0-2.6 1.2-2.6 2.4 0 .8.6 1.3 1.3 1.3.5 0 .9-.2 1.3-.2s.8.2 1.3.2c.7 0 1.3-.5 1.3-1.3 0-1.2-1.1-2.4-2.6-2.4z"/></svg>';
+function ic(n, s = 16) { if (n === 'paw') return '<img src="' + EMO('paw-prints') + '" width="' + s + '" height="' + s + '" alt="">'; const p = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', paw: '<circle cx="7" cy="8" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="17" cy="8" r="2.2"/><path d="M12 12c-3 0-5.5 2.4-5.5 5 0 1.6 1.2 2.6 2.7 2.6 1 0 1.8-.4 2.8-.4s1.8.4 2.8.4c1.5 0 2.7-1 2.7-2.6 0-2.6-2.5-5-5.5-5z"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>', heart: '<path d="M12 20s-7-4.6-9-9c-1.2-2.8.6-6 3.8-6 2 0 3.4 1.2 4.2 2.6C11.8 6.2 13.2 5 15.2 5c3.2 0 5 3.2 3.8 6-2 4.4-9 9-9 9z"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.5-6.5-1.4 1.4M6.9 17.1l-1.4 1.4m0-13 1.4 1.4m10.2 10.2 1.4 1.4"/>' }[n] || ''; return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
+const LOGO = '<img src="' + EMO('house-with-garden') + '" width="26" height="26" alt="">';
 const emptyState = (t, d, btn) => `<div class="emptyx"><svg width="72" height="52" viewBox="0 0 72 52" fill="none" stroke="#7A857C" stroke-width="1.6" stroke-linecap="round"><path d="M10 40c0-14 11-24 26-24s26 10 26 24"/><path d="M10 40h52"/><path d="M22 16l-3-8 8 3M50 16l3-8-8 3"/><path d="M28 32h.01M44 32h.01"/><path d="M32 38c1.5 1.4 6.5 1.4 8 0"/><path d="M6 46h60"/></svg><b>${t}</b><span>${d || ''}</span>${btn || ''}</div>`;
 const FAQ = [['领养需要满足什么硬性条件？', '成年、有稳定住所与收入；租房需房东书面许可；养猫需封窗；家人同意且无严重过敏。平台会在初审与家访逐项核对。'], ['为什么匹配分数高仍可能被拒？', '分数只是排序参考，机构面谈与家访拥有一票否决权；在途申请、跨城安置条件不足等都会导致驳回。'], ['领养后还要接受回访吗？', '要。签约后进入回访期，机构按约定上门或视频回访；虐待、遗弃、转卖将追责并列入黑名单。'], ['可以只助养不领养吗？', '可以。助养承担部分口粮与医疗，动物仍由机构照护；助养期满可优先转为领养。']];
 const faq = () => `<div class="faq">${FAQ.map(f => `<details><summary>${f[0]}</summary><div class="fa">${f[1]}</div></details>`).join('')}</div>`;
@@ -166,13 +167,8 @@ const ROLE_NAME = { citizen: '市民', org: '机构', admin: '管理员', guest:
 const getAccounts = () => { try { return JSON.parse(localStorage.getItem(ACC_KEY) || '[]'); } catch (e) { return []; } };
 const setAccounts = a => localStorage.setItem(ACC_KEY, JSON.stringify(a));
 const uid = () => S.uid;
-const FACES = [
-  '<circle cx="20" cy="22" r="14" fill="#E8A15C"/><path d="M8 14 6 4l9 6z" fill="#E8A15C"/><path d="M32 14 34 4l-9 6z" fill="#E8A15C"/><path d="M9 12 8 6l6 4z" fill="#F6D7B0"/><path d="M31 12 32 6l-6 4z" fill="#F6D7B0"/><circle cx="15" cy="20" r="1.8" fill="#2B2118"/><circle cx="25" cy="20" r="1.8" fill="#2B2118"/><path d="M18 25h4l-2 2.6z" fill="#C4553B"/><path d="M20 27.6c-1 1.6-2.6 1.6-3.4.6M20 27.6c1 1.6 2.6 1.6 3.4.6" stroke="#2B2118" stroke-width="1.2" fill="none" stroke-linecap="round"/><circle cx="11" cy="25" r="2.2" fill="#F6D7B0" opacity=".8"/><circle cx="29" cy="25" r="2.2" fill="#F6D7B0" opacity=".8"/>',
-  '<circle cx="20" cy="22" r="14" fill="#C99B6A"/><ellipse cx="7.5" cy="20" rx="4" ry="8" fill="#8A6F5C"/><ellipse cx="32.5" cy="20" rx="4" ry="8" fill="#8A6F5C"/><circle cx="15" cy="20" r="1.8" fill="#2B2118"/><circle cx="25" cy="20" r="1.8" fill="#2B2118"/><ellipse cx="20" cy="26" rx="4.5" ry="3.4" fill="#F3EDE2"/><circle cx="20" cy="24.6" r="1.7" fill="#2B2118"/><path d="M20 26.4v2M20 28.4c-1 1.2-2.4 1.2-3 .4M20 28.4c1 1.2 2.4 1.2 3 .4" stroke="#2B2118" stroke-width="1.2" fill="none" stroke-linecap="round"/>',
-  '<ellipse cx="14" cy="9" rx="4" ry="9" fill="#F3EDE2"/><ellipse cx="26" cy="9" rx="4" ry="9" fill="#F3EDE2"/><ellipse cx="14" cy="10" rx="2" ry="6" fill="#F0B9B0"/><ellipse cx="26" cy="10" rx="2" ry="6" fill="#F0B9B0"/><circle cx="20" cy="24" r="13" fill="#F3EDE2"/><circle cx="15" cy="22" r="1.8" fill="#2B2118"/><circle cx="25" cy="22" r="1.8" fill="#2B2118"/><path d="M18.4 26h3.2l-1.6 2z" fill="#F0B9B0"/><path d="M20 28c-.8 1.4-2.2 1.4-2.8.6M20 28c.8 1.4 2.2 1.4 2.8.6" stroke="#2B2118" stroke-width="1.1" fill="none" stroke-linecap="round"/><circle cx="11" cy="26" r="2" fill="#F0B9B0" opacity=".7"/><circle cx="29" cy="26" r="2" fill="#F0B9B0" opacity=".7"/>',
-  '<circle cx="10" cy="10" r="5" fill="#8A6F5C"/><circle cx="30" cy="10" r="5" fill="#8A6F5C"/><circle cx="10" cy="10" r="2.4" fill="#C99B6A"/><circle cx="30" cy="10" r="2.4" fill="#C99B6A"/><circle cx="20" cy="22" r="14" fill="#8A6F5C"/><circle cx="15" cy="20" r="1.8" fill="#2B2118"/><circle cx="25" cy="20" r="1.8" fill="#2B2118"/><ellipse cx="20" cy="26" rx="5" ry="3.8" fill="#C99B6A"/><circle cx="20" cy="24.8" r="1.7" fill="#2B2118"/><path d="M20 26.6v1.6M20 28.2c-.9 1.2-2.2 1.2-2.8.4M20 28.2c.9 1.2 2.2 1.2 2.8.4" stroke="#2B2118" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
-];
-const faceSVG = (i, s = 30) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true">${FACES[(+i || 0) % 4]}</svg>`;
+const FACE_FILES = ['cat-face', 'dog-face', 'rabbit-face', 'bear-face'];
+const faceSVG = (i, s = 30) => `<img src="${EMO(FACE_FILES[(+i || 0) % 4])}" width="${s}" height="${s}" alt="">`;
 async function loadAccount() {
   S.accounts = getAccounts();
   const cur = localStorage.getItem(CUR_KEY);
@@ -184,7 +180,19 @@ async function loadAccount() {
 function needLogin() { if (S.uid) return false; openLogin(); toast('请先登录或注册', 'err'); return true; }
 async function doLogin(id) {
   localStorage.setItem(CUR_KEY, id); localStorage.removeItem(GUEST_KEY);
-  S.amenu = false; await loadAccount(); closeDlg(); toast('欢迎回来，' + S.nickname); go(S.route);
+  S.amenu = false; S.viewRole = null; await loadAccount(); closeDlg(); toast('欢迎回来，' + S.nickname); go(S.route);
+}
+const portOkFor = (role, r) => r === 'citizen' ? true : r === 'org' ? ['org', 'admin'].includes(role) : role === 'admin';
+const portOk = r => portOkFor(S.role, r);
+function openPortDialog(r) {
+  const need = { org: '机构', admin: '管理员' }[r];
+  const match = S.accounts.filter(a => portOkFor(a.role, r));
+  const o = openDlg(`<h3>需要${need}账号</h3><div class="dsub">当前账号：${esc(S.nickname)}（${ROLE_NAME[S.role] || '市民'}）· ${{ org: '机构工作台', admin: '管理后台' }[r]}仅限${need}身份进入</div>
+  ${match.length ? `<label>切换到有权限的账号</label>${match.map(a => `<button class="accrow big" data-pacc="${esc(a.user_id)}">${faceSVG(a.avatar, 26)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}</em></span></button>`).join('')}` : '<div class="lhint">本机暂无具备该身份的账号，可注册一个。</div>'}
+  <div class="drow"><button class="btn ghost" id="pCancel">取消</button><button class="btn" id="pReg">注册 / 登录${need}账号</button></div>`);
+  o.querySelector('#pCancel').onclick = closeDlg;
+  o.querySelectorAll('[data-pacc]').forEach(b => b.onclick = async () => { await doLogin(b.dataset.pacc); S.viewRole = r; render(); });
+  o.querySelector('#pReg').onclick = () => { openLogin('reg'); const sel = document.getElementById('rRole'); if (sel && r === 'org') { sel.value = 'org'; if (sel.onchange) sel.onchange(); } };
 }
 async function doLogout() {
   localStorage.removeItem(CUR_KEY); localStorage.removeItem(GUEST_KEY);
@@ -207,12 +215,14 @@ function openLogin(tab = 'login') {
    <label>选一个卡通头像</label><div class="faces">${[0, 1, 2, 3].map(i => `<button class="facepick ${i === 0 ? 'on' : ''}" data-face="${i}">${faceSVG(i, 34)}</button>`).join('')}</div>
    <div class="drow"><button class="btn ghost" id="lBack">返回登录</button><button class="btn" id="lReg">注册并登录</button></div>`;
   const o = openDlg(`<div class="loginbox">
-   <div class="loginmascot"><span class="lm">${faceSVG(0, 62)}</span><span class="lm d2">${faceSVG(1, 62)}</span></div>
+   <div class="loginmascot"><span class="lm"><img src="${EMO('cat')}" width="72" height="72" alt=""></span><span class="lm d2"><img src="${EMO('dog')}" width="72" height="72" alt=""></span></div>
+   <div class="loginhi"><img src="${EMO('sparkles')}" width="16" height="16" alt="">嗨，我是归归！领养代替购买，从登录开始。</div>
    <h3>欢迎来到归家</h3><div class="dsub">领养代替购买 · 登录后可申请 / 上报 / 管理</div>
    <div class="ltabs"><button class="ltab ${tab !== 'reg' ? 'on' : ''}" data-ltab="login">登录</button><button class="ltab ${tab === 'reg' ? 'on' : ''}" data-ltab="reg">注册</button></div>
    <div class="lbody">${tab === 'reg' ? reg : list}</div>
    ${tab === 'reg' ? '' : `<div class="drow"><button class="btn ghost" id="lGuest">先逛逛（不登录）</button>${session.is_app_owner && !accs.some(a => a.user_id === session.user.user_id) ? '<button class="btn ghost" id="lOwner">导入所有者账号</button>' : ''}</div>`}
   </div>`);
+  if (tab === 'reg') { const nk = o.querySelector('#rNick'); if (nk) nk.focus(); o.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = o.querySelector('#lReg'); if (b) b.click(); } }); }
   o.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => openLogin(b.dataset.ltab));
   o.querySelectorAll('[data-lacc]').forEach(b => b.onclick = () => doLogin(b.dataset.lacc));
   const g = o.querySelector('#lGuest'); if (g) g.onclick = async () => { localStorage.setItem(GUEST_KEY, '1'); localStorage.removeItem(CUR_KEY); await loadAccount(); closeDlg(); toast('以访客身份浏览，申请 / 上报需登录'); go(S.route); };
@@ -268,7 +278,7 @@ function shell() {
   <header class="top"><div class="wrap topin"><a class="brand" href="#/home">${LOGO} 归家 · 领养匹配</a>
   <nav class="menu">${nav().map(([k, t]) => `<a href="#/${k}" class="${S.route === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
   <button class="sbtn" data-cmd>${ic('search', 14)}<span>搜索</span><span class="ck2">⌘K</span></button>
-  ${S.role === 'admin' ? `<div class="ports">${[['citizen', '市民门户'], ['org', '机构工作台'], ['admin', '管理后台']].map(([r, t]) => `<button data-port="${r}" class="${vr() === r ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+  ${S.uid ? `<div class="ports">${[['citizen', '市民门户'], ['org', '机构工作台'], ['admin', '管理后台']].map(([r, t]) => { const ok = portOk(r); return `<button data-port="${r}" class="${vr() === r ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : `<img src="${EMO('lock')}" width="12" height="12" alt="">`}${t}</button>`; }).join('')}</div>` : ''}
   <div class="whobox">${S.uid ? `<button class="who" data-who aria-label="账号菜单"><span class="avatar">${faceSVG(S.avatar, 30)}</span><span class="nick">${esc(S.nickname)}<em>${ROLE_NAME[vr()] || '市民'}</em></span></button>${S.amenu ? `<div class="amenu"><div class="acur">${faceSVG(S.avatar, 26)}<span>${esc(S.nickname)}<em>${ROLE_NAME[S.role] || '市民'}</em></span></div>${S.accounts.filter(a => a.user_id !== S.uid).map(a => `<button class="accrow" data-acc="${esc(a.user_id)}">${faceSVG(a.avatar, 24)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}</em></span></button>`).join('')}<button class="accrow" data-newacc>${ic('paw', 16)}<span>登录 / 注册其他账号</span></button><button class="accrow out" data-logout>${ic('x', 16)}<span>退出登录</span></button></div>` : ''}` : `<button class="btn sm" data-login>${ic('paw', 14)} 登录 / 注册</button>`}</div></div></header>
   <main class="wrap" id="view"></main>
   <footer class="foot"><div class="fin"><div><h5>归家 · 领养匹配平台</h5><p>让每一个等待的生命，都被温柔以待。</p><p>毕业设计 · 商业化演示版</p></div>
@@ -312,13 +322,9 @@ function vHome() {
   <div class="sci">${S.articles.slice(0, 3).map(scard).join('')}</div></section>
   <section class="sec"><div class="sechead"><div><span class="idx">05 / FAQ</span><h2>领养前必读</h2></div></div>${faq()}</section>
   <section class="sec"><div class="sechead"><div><span class="idx">06 / NEWS</span><h2>公益资讯</h2></div><a class="btn ghost sm" href="#/news">更多资讯</a></div>${newsList()}</section>
-  <section class="film"><div class="filmsticky">
-  ${['film.mp4', 'film2.mp4', 'film3.mp4'].map((f, i) => `<video class="fv ${i === 0 ? 'on' : ''}" data-fv="${i}" muted playsinline preload="auto" src="assets/${f}"></video>`).join('')}
-  <div class="filmframes">${S.all.filter(a => a.photo).slice(0, 5).map((a, i) => `<div class="ff ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(a.photo)}')"></div>`).join('')}</div>
-  <div class="filmscrim"></div>
-  <div class="filmswitch">${['01 相遇', '02 陪伴', '03 回家'].map((t, i) => `<button class="fsw ${i === 0 ? 'on' : ''}" data-film="${i}">${t}</button>`).join('')}</div>
-  <div class="filmcap"><span class="idx">07 / SCROLL FILM · 随滚动播放 · 可切换</span><h2 data-cap>${FILM_CAPS[0]}</h2><div class="filmbar"><i></i></div></div>
-  </div></section>`;
+  <section class="sec filmsec"><div class="sechead"><div><span class="idx">07 / FILM</span><h2>领养故事影片</h2></div><div class="filmswitch">${['01 相遇', '02 陪伴', '03 回家'].map((t, i) => `<button class="fsw ${i === 0 ? 'on' : ''}" data-film="${i}">${t}</button>`).join('')}</div></div>
+  <div class="filmplayer"><video id="filmvideo" muted playsinline preload="metadata" controls src="assets/film.mp4" poster="${ph('animals/a01.jpg')}"></video><button class="playbig" data-play aria-label="播放影片"><i><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i></button></div>
+  <div class="filmnote"><img src="${EMO('sparkles')}" width="18" height="18" alt=""><span data-filmcap>${FILM_CAPS[0]}</span><span class="fnhint">点击画面播放 · 右上切换影片</span></div></section>`;
 }
 function vAnimals() {
   return `<section class="sec"><div class="sechead"><div><span class="idx">ADOPT</span><h2>待领养动物</h2></div>
@@ -431,41 +437,20 @@ function confetti() {
   requestAnimationFrame(tick);
 }
 /* 滚轮驱动影片：有 film.mp4 时 scrub 视频 currentTime，否则用真实照片帧兜底 */
-const FILM_CAPS = ['它曾在街头流浪。', '一次领养，改变两条生命。', '现在，轮到你了。'];
+const FILM_CAPS = ['它曾在街头流浪，直到一束暖光照进来。', '窗台边的陪伴，从一次轻挠开始。', '黄昏的公园里，它扑进了家人的怀里。'];
 function initFilm() {
-  const film = document.querySelector('.film'); if (!film) return;
-  const videos = [...film.querySelectorAll('.fv')]; const frames = [...film.querySelectorAll('.ff')];
-  const framesBox = film.querySelector('.filmframes');
-  const cap = film.querySelector('[data-cap]'); const bar = film.querySelector('.filmbar i');
-  let active = 0;
-  const ok = v => v && !v.dataset.bad && v.readyState >= 1 && v.duration && v.seekable.length > 0;
-  const showFrames = () => { if (framesBox) framesBox.style.display = ''; };
-  const hideFrames = () => { if (framesBox) framesBox.style.display = 'none'; };
-  videos.forEach((v, i) => {
-    v.addEventListener('loadeddata', () => { if (i === active) { v.classList.add('ready'); hideFrames(); } });
-    v.addEventListener('error', () => { v.dataset.bad = '1'; v.classList.remove('ready'); if (i === active) showFrames(); });
+  const sec = document.querySelector('.filmsec'); if (!sec) return;
+  const v = sec.querySelector('video'); const play = sec.querySelector('[data-play]'); const cap = sec.querySelector('[data-filmcap]');
+  const FILES = ['film.mp4', 'film2.mp4', 'film3.mp4'];
+  const sync = () => { play.style.display = v.paused ? '' : 'none'; };
+  v.addEventListener('play', sync); v.addEventListener('pause', sync); v.addEventListener('ended', sync);
+  play.onclick = () => { v.play(); };
+  v.addEventListener('click', () => { if (v.paused) v.play(); });
+  sec.querySelectorAll('.fsw').forEach((b, i) => b.onclick = () => {
+    sec.querySelectorAll('.fsw').forEach((x, k) => x.classList.toggle('on', k === i));
+    v.src = 'assets/' + FILES[i]; v.pause(); sync(); if (cap) cap.textContent = FILM_CAPS[i];
   });
-  const scrub = () => {
-    const rect = film.getBoundingClientRect(); const total = film.offsetHeight - innerHeight; if (total <= 0) return;
-    const p = Math.min(1, Math.max(0, -rect.top / total));
-    const v = videos[active];
-    if (ok(v)) { v.classList.add('ready'); v.currentTime = p * v.duration; hideFrames(); }
-    else if (frames.length) { showFrames(); const idx = Math.min(frames.length - 1, Math.floor(p * frames.length)); frames.forEach((f, k) => f.classList.toggle('on', k === idx)); }
-    if (cap) cap.textContent = FILM_CAPS[Math.min(2, Math.floor(p * 3))];
-    if (bar) bar.style.width = (p * 100) + '%';
-  };
-  const setFilm = i => {
-    active = i;
-    videos.forEach((v, k) => {
-      v.classList.toggle('on', k === i);
-      if (k === i) { v.preload = 'auto'; if (ok(v)) { v.classList.add('ready'); hideFrames(); } else { v.classList.remove('ready'); showFrames(); } }
-      else v.classList.remove('ready');
-    });
-    film.querySelectorAll('.fsw').forEach((b, k) => b.classList.toggle('on', k === i));
-    scrub();
-  };
-  film.querySelectorAll('.fsw').forEach(b => b.addEventListener('click', () => setFilm(+b.dataset.film)));
-  window.__filmScrub = scrub; scrub();
+  sync();
 }
 function render() {
   root.innerHTML = shell();
@@ -502,7 +487,7 @@ function bind() {
   on('#sciQ', 'change', e => { S.sciQ = e.target.value; render(); });
   on('[data-apply]', 'click', e => { if (needLogin()) return; const id = +e.currentTarget.dataset.apply; const a = S.all.find(x => x.id === id) || S.detail || S.match?.items.find(m => m.animal.id === id)?.animal; if (a) openApplyDialog(a); });
   on('[data-cmd]', 'click', openCmd);
-  on('[data-port]', 'click', e => { S.viewRole = e.currentTarget.dataset.port; render(); });
+  on('[data-port]', 'click', e => { const r = e.currentTarget.dataset.port; if (!S.uid) { needLogin(); return; } if (!portOk(r)) { openPortDialog(r); return; } S.viewRole = r; render(); });
   on('#rematch', 'click', () => loadMatch().then(render));
   on('#fillExample', 'click', async () => { if (needLogin()) return; const f = EXAMPLE.profile; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); loadMatch().then(render); });
   on('#saveProfile', 'click', () => saveProfile({ city: val('pCity'), housing_type: val('pHousing'), sealed_window: ck('pSealed'), landlord_ok: ck('pLandlord'), hours_per_day: +val('pHours'), monthly_budget: +val('pBudget'), exp_years: +val('pExp'), family_agree: ck('pAgree'), no_allergy: ck('pAllergy'), has_infant: ck('pInfant'), cross_city_ok: 0, preferred_species: val('pSpecies'), pref_tags: val('pTags').split(',').map(x => x.trim()).filter(Boolean) }));
@@ -573,7 +558,7 @@ function initMotion() {
   if (!matchMedia('(pointer:fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   document.body.classList.add('cur-on');
   const cur = document.createElement('div'); cur.id = 'cur';
-  cur.innerHTML = '<i class="pawcur"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#2F9E6E" stroke="#F6F2EA" stroke-width="1.5"><ellipse cx="6.4" cy="8" rx="2.5" ry="3.2"/><ellipse cx="12" cy="6.2" rx="2.5" ry="3.2"/><ellipse cx="17.6" cy="8" rx="2.5" ry="3.2"/><path d="M12 11c-3.8 0-6.9 2.8-6.9 5.7 0 1.9 1.5 3.2 3.4 3.2 1.2 0 2.3-.5 3.5-.5s2.3.5 3.5.5c1.9 0 3.4-1.3 3.4-3.2C18.9 13.8 15.8 11 12 11z"/></g><circle cx="9.6" cy="14.6" r="1.2" fill="rgba(255,255,255,.5)"/></svg></i><i class="mood">' + HEART + '</i><i class="bub"><span>查看</span></i>';
+  cur.innerHTML = '<i class="pawcur">' + PAW + '</i><i class="mood">' + HEART + '</i><i class="bub"><span>查看</span></i>';
   document.body.appendChild(cur);
   const paw = cur.querySelector('.pawcur'), bub = cur.querySelector('.bub');
   let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, tilt = 0, tiltT = 0, sc = 1, px = mx, py = my, lfx = mx, lfy = my, lft = 0, side = 1;
@@ -641,4 +626,5 @@ export async function mount(el) {
   const hideBoot = () => { const s = document.getElementById('tiana-startup'); if (s) s.remove(); };
   hideBoot(); setTimeout(hideBoot, 300); setTimeout(hideBoot, 1200);
   initMotion();
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeDlg(); });
 }
