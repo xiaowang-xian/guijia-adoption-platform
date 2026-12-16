@@ -444,6 +444,11 @@ html[data-theme="dark"] .tag.lv-高{background:#3A1D16;color:#E2705A;border-colo
 html[data-theme="dark"] .badge.ok{background:#123B2C;border-color:#1E5A41;color:#7FD6AE}
 html[data-theme="dark"] .tag.top{background:#3A2C14;border-color:#5A4520;color:#E3B054}
 html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{color-scheme:dark}
+html[data-theme="dark"] .top{background:rgba(13,18,15,.86)}
+html[data-theme="dark"] .hero .in,html[data-theme="dark"] .hero h1{color:#F2EFE6}
+html[data-theme="dark"] .hero h1 em{color:var(--accent2)}
+html[data-theme="dark"] .hero .scrollcue{color:rgba(242,239,230,.6)}
+html[data-theme="light"] .top{background:rgba(243,244,242,.86)}
 html[data-theme="light"]{--paper:#F3F4F2;--paper2:#E9EBE7;--card:#FCFDFB;--line:#DEE1DB;--ink:#141A16;--ink2:#39423C;--sub:#79837B;--green:#123B2C;--accent:#2F9E6E;--accent2:#6FC79C;--amber:#C77F28;--clay:#C4553B;--shadow:0 20px 50px rgba(20,26,22,.12)}
 .tbtn{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--sub);cursor:pointer;transition:.25s}
 .tbtn:hover{color:var(--green);border-color:var(--accent)}
