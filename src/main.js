@@ -242,7 +242,7 @@ function vHome() {
   <section class="sec"><div class="sechead"><div><span class="idx">05 / FAQ</span><h2>领养前必读</h2></div></div>${faq()}</section>
   <section class="sec"><div class="sechead"><div><span class="idx">06 / NEWS</span><h2>公益资讯</h2></div><a class="btn ghost sm" href="#/news">更多资讯</a></div>${newsList()}</section>
   <section class="film"><div class="filmsticky">
-  ${['film.mp4', 'film2.mp4', 'film3.mp4'].map((f, i) => `<video class="fv ${i === 0 ? 'on' : ''}" data-fv="${i}" muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}" src="assets/${f}"></video>`).join('')}
+  ${['film.mp4', 'film2.mp4', 'film3.mp4'].map((f, i) => `<video class="fv ${i === 0 ? 'on' : ''}" data-fv="${i}" muted playsinline preload="auto" src="assets/${f}"></video>`).join('')}
   <div class="filmframes">${S.all.filter(a => a.photo).slice(0, 5).map((a, i) => `<div class="ff ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(a.photo)}')"></div>`).join('')}</div>
   <div class="filmscrim"></div>
   <div class="filmswitch">${['01 相遇', '02 陪伴', '03 回家'].map((t, i) => `<button class="fsw ${i === 0 ? 'on' : ''}" data-film="${i}">${t}</button>`).join('')}</div>
@@ -367,7 +367,7 @@ function initFilm() {
   const framesBox = film.querySelector('.filmframes');
   const cap = film.querySelector('[data-cap]'); const bar = film.querySelector('.filmbar i');
   let active = 0;
-  const ok = v => v && !v.dataset.bad && v.readyState >= 1 && v.duration;
+  const ok = v => v && !v.dataset.bad && v.readyState >= 1 && v.duration && v.seekable.length > 0;
   const showFrames = () => { if (framesBox) framesBox.style.display = ''; };
   const hideFrames = () => { if (framesBox) framesBox.style.display = 'none'; };
   videos.forEach((v, i) => {
@@ -378,7 +378,7 @@ function initFilm() {
     const rect = film.getBoundingClientRect(); const total = film.offsetHeight - innerHeight; if (total <= 0) return;
     const p = Math.min(1, Math.max(0, -rect.top / total));
     const v = videos[active];
-    if (ok(v)) { v.currentTime = p * v.duration; hideFrames(); }
+    if (ok(v)) { v.classList.add('ready'); v.currentTime = p * v.duration; hideFrames(); }
     else if (frames.length) { showFrames(); const idx = Math.min(frames.length - 1, Math.floor(p * frames.length)); frames.forEach((f, k) => f.classList.toggle('on', k === idx)); }
     if (cap) cap.textContent = FILM_CAPS[Math.min(2, Math.floor(p * 3))];
     if (bar) bar.style.width = (p * 100) + '%';
@@ -387,7 +387,7 @@ function initFilm() {
     active = i;
     videos.forEach((v, k) => {
       v.classList.toggle('on', k === i);
-      if (k === i) { v.preload = 'auto'; if (ok(v)) { v.classList.add('ready'); hideFrames(); } else { v.classList.remove('ready'); showFrames(); v.load(); } }
+      if (k === i) { v.preload = 'auto'; if (ok(v)) { v.classList.add('ready'); hideFrames(); } else { v.classList.remove('ready'); showFrames(); } }
       else v.classList.remove('ready');
     });
     film.querySelectorAll('.fsw').forEach((b, k) => b.classList.toggle('on', k === i));
