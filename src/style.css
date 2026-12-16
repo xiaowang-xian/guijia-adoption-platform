@@ -283,6 +283,35 @@ tbody tr{transition:.15s}tbody tr:hover{background:var(--paper2)}
 .footprint .paw{width:100%;height:100%}
 @keyframes foot{0%{opacity:.55;transform:rotate(var(--rot)) scale(.7)}30%{opacity:.45;transform:rotate(var(--rot)) scale(1)}100%{opacity:0;transform:rotate(var(--rot)) scale(1)}}
 body.cur-on input,body.cur-on textarea{cursor:text}
+/* 账号体系 + 卡通头像 */
+.whobox{position:relative;display:flex;align-items:center}
+.who{display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px 6px;border-radius:10px;cursor:pointer}
+.who:hover{background:rgba(18,59,44,.06)}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:0 0 auto}
+.avatar svg{width:100%;height:100%}
+.amenu{position:absolute;right:0;top:calc(100% + 8px);width:250px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(16,22,19,.16);padding:8px;z-index:80}
+.acur{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px dashed var(--line);margin-bottom:6px;font:600 13px var(--sans)}
+.acur em,.accrow em{font-style:normal;color:var(--sub);font-size:11px;margin-left:6px}
+.accrow{display:flex;gap:8px;align-items:center;width:100%;background:none;border:0;padding:8px;border-radius:10px;cursor:pointer;font:500 13px var(--sans);color:var(--ink);text-align:left}
+.accrow:hover{background:var(--paper2)}
+.accrow svg{flex:0 0 auto}
+.accrow.out{color:var(--clay)}
+.accrow.big{padding:10px}
+.ovl .dlg:has(.loginbox){overflow:visible}
+.loginbox{position:relative;padding-top:8px}
+.loginmascot{display:flex;justify-content:center;gap:30px;margin:-64px 0 4px;pointer-events:none}
+.lm{animation:peek 3.2s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(16,22,19,.18))}
+.lm.d2{animation-delay:1.1s}
+@keyframes peek{50%{transform:translateY(7px)}}
+.ltabs{display:flex;gap:6px;margin:14px 0}
+.ltab{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font:600 13px var(--sans);color:var(--ink)}
+.ltab.on{background:var(--green);color:var(--paper);border-color:var(--green)}
+.lhint{color:var(--sub);font-size:12px;padding:10px 0}
+.faces{display:flex;gap:10px;margin:8px 0 14px}
+.facepick{width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--paper);cursor:pointer;padding:4px;transition:transform .2s}
+.facepick:hover{transform:translateY(-2px)}
+.facepick.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,158,110,.18)}
+.facepick svg{width:100%;height:100%}
 .mcard,.scard,.feature,.chart{position:relative;overflow:hidden}
 .glare{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(240px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.30),transparent 65%);z-index:3;border-radius:inherit}
 .acard:hover .glare,.mcard:hover .glare,.scard:hover .glare,.feature:hover .glare,.chart:hover .glare,.lit .glare{opacity:1}

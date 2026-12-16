@@ -40,11 +40,12 @@ async function initDb() {
     if (st?.type !== 'ok' || st.response?.type !== 'execute') throw new Error('SQL outcome unavailable');
     return parseRows(st.response.result);
   };
+  try { await execute('ALTER TABLE app_user ADD COLUMN avatar INTEGER DEFAULT 0'); } catch (e) { /* 列已存在 */ }
 }
 const one = async (s, a) => (await execute(s, a))[0] || null;
 
 /* ---------- 状态 ---------- */
-const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '' }, q: '', detail: null, match: null, profile: null, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'citizen', nickname: '', toast: null, counts: null };
+const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '' }, q: '', detail: null, match: null, profile: null, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false };
 const FLOW = { submitted: 'first_passed', first_passed: 'interview', interview: 'home_check', home_check: 'signing', signing: 'adopted', adopted: 'followup', followup: 'archived' };
 const STATUS_NAME = { submitted: '已提交', first_passed: '初审通过', interview: '面谈', home_check: '家访', signing: '签约', adopted: '已领养', followup: '回访', archived: '归档', rejected: '已驳回', withdrawn: '已撤回', pending: '待审核', approved: '已通过', claimed: '已认领', processing: '处理中', resolved: '已解决', closed: '已关闭', available: '待领养', reserved: '已预订', off: '暂不开放' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,7 +139,7 @@ addEventListener('keydown', e => {
 /* ---------- 加载 ---------- */
 async function loadCounts() { const c = async t => (await one(`SELECT COUNT(*) c FROM ${t}`)).c; S.counts = { animals: await c('animal'), available: (await one('SELECT COUNT(*) c FROM animal WHERE status="available"')).c, leads: await c('rescue_lead'), apps: await c('adoption_application'), adopted: (await one('SELECT COUNT(*) c FROM adoption_application WHERE status IN ("adopted","followup","archived")')).c, articles: await c('article'), pending: (await one('SELECT COUNT(*) c FROM review_record WHERE status="pending"')).c }; }
 async function loadAnimals() { S.all = await execute('SELECT * FROM animal ORDER BY id'); let sql = 'SELECT * FROM animal WHERE status="available"'; const a = []; if (S.filter.species) { sql += ' AND species=?'; a.push(S.filter.species); } if (S.filter.city) { sql += ' AND city=?'; a.push(S.filter.city); } if (S.q) { sql += ' AND (name LIKE ? OR breed LIKE ?)'; a.push('%' + S.q + '%', '%' + S.q + '%'); } S.animals = await execute(sql + ' ORDER BY id', a); }
-async function loadProfile() { S.profile = await one('SELECT * FROM adopter_profile WHERE user_id=?', [session.user.user_id]); }
+async function loadProfile() { S.profile = uid() ? await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid()]) : null; }
 async function loadMatch() {
   await loadProfile();
   if (!S.profile) { S.match = { cold: true, items: [] }; return; }
@@ -147,33 +148,103 @@ async function loadMatch() {
   for (const a of S.all.length ? S.all : await execute('SELECT * FROM animal')) {
     if (a.status !== 'available') continue;
     const org = await one('SELECT * FROM organization WHERE id=?', [a.org_id]) || {};
-    const pend = !!(await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [session.user.user_id, a.id]));
+    const pend = uid() ? !!(await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [uid(), a.id])) : false;
     const r = matchOne(p, { ...a, tags: tags(a) }, org, p.city === a.city ? 8 : 50, pend);
     if (r) { r.animal = { ...a, tags: tags(a) }; items.push(r); }
   }
   items.sort((x, y) => y.total - x.total); S.match = { cold: false, items };
 }
-async function loadMyApps() { S.myapps = await execute('SELECT * FROM adoption_application WHERE user_id=? ORDER BY id DESC', [session.user.user_id]); }
+async function loadMyApps() { S.myapps = uid() ? await execute('SELECT * FROM adoption_application WHERE user_id=? ORDER BY id DESC', [uid()]) : []; }
 async function loadLeads() { S.leads = await execute('SELECT * FROM rescue_lead WHERE status IN ("approved","claimed","processing","resolved") ORDER BY CASE urgency WHEN "危急" THEN 0 WHEN "紧急" THEN 1 ELSE 2 END, id DESC'); }
 async function loadArticles() { S.articles = await execute('SELECT * FROM article WHERE status="published" ORDER BY top DESC, id'); }
 async function loadOrgApps() { S.orgapps = await execute('SELECT * FROM adoption_application ORDER BY id DESC'); }
 async function loadReviews() { S.reviews = await execute('SELECT * FROM review_record WHERE status="pending" ORDER BY id'); }
 async function loadStats() { await loadCounts(); S.stats = { byStatus: await execute('SELECT status, COUNT(*) c FROM adoption_application GROUP BY status'), bySpecies: await execute('SELECT species, COUNT(*) c FROM animal GROUP BY species'), byCare: await execute('SELECT care_level, COUNT(*) c FROM animal GROUP BY care_level') }; }
-async function ensureUser() { const uid = session.user.user_id; let u = await one('SELECT * FROM app_user WHERE user_id=?', [uid]); if (!u) { await execute('INSERT INTO app_user(user_id,role,nickname) VALUES(?,?,?)', [uid, session.is_app_owner ? 'admin' : 'citizen', session.user.display_name || session.user.username]); u = await one('SELECT * FROM app_user WHERE user_id=?', [uid]); } if (session.is_app_owner && u.role !== 'admin') { await execute('UPDATE app_user SET role="admin" WHERE user_id=?', [uid]); u.role = 'admin'; } S.role = u.role; S.nickname = u.nickname; }
+/* ---------- 账号体系：显式登录 / 注册 / 切换 / 退出，默认不登录 ---------- */
+const ACC_KEY = 'gj_accounts', CUR_KEY = 'gj_current', GUEST_KEY = 'gj_guest';
+const ROLE_NAME = { citizen: '市民', org: '机构', admin: '管理员', guest: '访客', none: '未登录' };
+const getAccounts = () => { try { return JSON.parse(localStorage.getItem(ACC_KEY) || '[]'); } catch (e) { return []; } };
+const setAccounts = a => localStorage.setItem(ACC_KEY, JSON.stringify(a));
+const uid = () => S.uid;
+const FACES = [
+  '<circle cx="20" cy="22" r="14" fill="#E8A15C"/><path d="M8 14 6 4l9 6z" fill="#E8A15C"/><path d="M32 14 34 4l-9 6z" fill="#E8A15C"/><path d="M9 12 8 6l6 4z" fill="#F6D7B0"/><path d="M31 12 32 6l-6 4z" fill="#F6D7B0"/><circle cx="15" cy="20" r="1.8" fill="#2B2118"/><circle cx="25" cy="20" r="1.8" fill="#2B2118"/><path d="M18 25h4l-2 2.6z" fill="#C4553B"/><path d="M20 27.6c-1 1.6-2.6 1.6-3.4.6M20 27.6c1 1.6 2.6 1.6 3.4.6" stroke="#2B2118" stroke-width="1.2" fill="none" stroke-linecap="round"/><circle cx="11" cy="25" r="2.2" fill="#F6D7B0" opacity=".8"/><circle cx="29" cy="25" r="2.2" fill="#F6D7B0" opacity=".8"/>',
+  '<circle cx="20" cy="22" r="14" fill="#C99B6A"/><ellipse cx="7.5" cy="20" rx="4" ry="8" fill="#8A6F5C"/><ellipse cx="32.5" cy="20" rx="4" ry="8" fill="#8A6F5C"/><circle cx="15" cy="20" r="1.8" fill="#2B2118"/><circle cx="25" cy="20" r="1.8" fill="#2B2118"/><ellipse cx="20" cy="26" rx="4.5" ry="3.4" fill="#F3EDE2"/><circle cx="20" cy="24.6" r="1.7" fill="#2B2118"/><path d="M20 26.4v2M20 28.4c-1 1.2-2.4 1.2-3 .4M20 28.4c1 1.2 2.4 1.2 3 .4" stroke="#2B2118" stroke-width="1.2" fill="none" stroke-linecap="round"/>',
+  '<ellipse cx="14" cy="9" rx="4" ry="9" fill="#F3EDE2"/><ellipse cx="26" cy="9" rx="4" ry="9" fill="#F3EDE2"/><ellipse cx="14" cy="10" rx="2" ry="6" fill="#F0B9B0"/><ellipse cx="26" cy="10" rx="2" ry="6" fill="#F0B9B0"/><circle cx="20" cy="24" r="13" fill="#F3EDE2"/><circle cx="15" cy="22" r="1.8" fill="#2B2118"/><circle cx="25" cy="22" r="1.8" fill="#2B2118"/><path d="M18.4 26h3.2l-1.6 2z" fill="#F0B9B0"/><path d="M20 28c-.8 1.4-2.2 1.4-2.8.6M20 28c.8 1.4 2.2 1.4 2.8.6" stroke="#2B2118" stroke-width="1.1" fill="none" stroke-linecap="round"/><circle cx="11" cy="26" r="2" fill="#F0B9B0" opacity=".7"/><circle cx="29" cy="26" r="2" fill="#F0B9B0" opacity=".7"/>',
+  '<circle cx="10" cy="10" r="5" fill="#8A6F5C"/><circle cx="30" cy="10" r="5" fill="#8A6F5C"/><circle cx="10" cy="10" r="2.4" fill="#C99B6A"/><circle cx="30" cy="10" r="2.4" fill="#C99B6A"/><circle cx="20" cy="22" r="14" fill="#8A6F5C"/><circle cx="15" cy="20" r="1.8" fill="#2B2118"/><circle cx="25" cy="20" r="1.8" fill="#2B2118"/><ellipse cx="20" cy="26" rx="5" ry="3.8" fill="#C99B6A"/><circle cx="20" cy="24.8" r="1.7" fill="#2B2118"/><path d="M20 26.6v1.6M20 28.2c-.9 1.2-2.2 1.2-2.8.4M20 28.2c.9 1.2 2.2 1.2 2.8.4" stroke="#2B2118" stroke-width="1.1" fill="none" stroke-linecap="round"/>'
+];
+const faceSVG = (i, s = 30) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true">${FACES[(+i || 0) % 4]}</svg>`;
+async function loadAccount() {
+  S.accounts = getAccounts();
+  const cur = localStorage.getItem(CUR_KEY);
+  if (cur) { const u = await one('SELECT * FROM app_user WHERE user_id=?', [cur]); if (u) { S.uid = u.user_id; S.role = u.role; S.nickname = u.nickname; S.avatar = u.avatar || 0; return; } }
+  S.uid = null; S.avatar = 0;
+  S.role = localStorage.getItem(GUEST_KEY) === '1' ? 'guest' : 'none';
+  S.nickname = S.role === 'guest' ? '访客' : '';
+}
+function needLogin() { if (S.uid) return false; openLogin(); toast('请先登录或注册', 'err'); return true; }
+async function doLogin(id) {
+  localStorage.setItem(CUR_KEY, id); localStorage.removeItem(GUEST_KEY);
+  S.amenu = false; await loadAccount(); closeDlg(); toast('欢迎回来，' + S.nickname); go(S.route);
+}
+async function doLogout() {
+  localStorage.removeItem(CUR_KEY); localStorage.removeItem(GUEST_KEY);
+  S.amenu = false; await loadAccount(); render(); openLogin(); toast('已退出登录');
+}
+async function importOwner() {
+  const id = session.user.user_id; const nick = session.user.display_name || session.user.username || '所有者';
+  const u = await one('SELECT * FROM app_user WHERE user_id=?', [id]);
+  if (u) await execute('UPDATE app_user SET role="admin" WHERE user_id=?', [id]);
+  else await execute('INSERT INTO app_user(user_id,role,nickname,avatar) VALUES(?,?,?,0)', [id, 'admin', nick]);
+  const accs = getAccounts().filter(a => a.user_id !== id); accs.unshift({ user_id: id, nickname: nick, role: 'admin', avatar: 0 }); setAccounts(accs);
+  await doLogin(id); confetti();
+}
+function openLogin(tab = 'login') {
+  const accs = getAccounts();
+  const list = accs.length ? accs.map(a => `<button class="accrow big" data-lacc="${esc(a.user_id)}">${faceSVG(a.avatar, 26)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}</em></span></button>`).join('') : '<div class="lhint">本机暂无已保存账号，注册一个开始吧。</div>';
+  const reg = `<label>昵称<input id="rNick" maxlength="12" placeholder="2-12 个字符"></label>
+   <label>身份<select id="rRole"><option value="citizen">市民（领养 / 上报）</option><option value="org">机构（发布动物，需审核）</option></select></label>
+   <div id="rOrgBox" style="display:none"><label>机构名称<input id="rOrgName" placeholder="如：西安爱心救助站"></label><label>城市<input id="rOrgCity" value="西安"></label></div>
+   <label>选一个卡通头像</label><div class="faces">${[0, 1, 2, 3].map(i => `<button class="facepick ${i === 0 ? 'on' : ''}" data-face="${i}">${faceSVG(i, 34)}</button>`).join('')}</div>
+   <div class="drow"><button class="btn ghost" id="lBack">返回登录</button><button class="btn" id="lReg">注册并登录</button></div>`;
+  const o = openDlg(`<div class="loginbox">
+   <div class="loginmascot"><span class="lm">${faceSVG(0, 62)}</span><span class="lm d2">${faceSVG(1, 62)}</span></div>
+   <h3>欢迎来到归家</h3><div class="dsub">领养代替购买 · 登录后可申请 / 上报 / 管理</div>
+   <div class="ltabs"><button class="ltab ${tab !== 'reg' ? 'on' : ''}" data-ltab="login">登录</button><button class="ltab ${tab === 'reg' ? 'on' : ''}" data-ltab="reg">注册</button></div>
+   <div class="lbody">${tab === 'reg' ? reg : list}</div>
+   ${tab === 'reg' ? '' : `<div class="drow"><button class="btn ghost" id="lGuest">先逛逛（不登录）</button>${session.is_app_owner && !accs.some(a => a.user_id === session.user.user_id) ? '<button class="btn ghost" id="lOwner">导入所有者账号</button>' : ''}</div>`}
+  </div>`);
+  o.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => openLogin(b.dataset.ltab));
+  o.querySelectorAll('[data-lacc]').forEach(b => b.onclick = () => doLogin(b.dataset.lacc));
+  const g = o.querySelector('#lGuest'); if (g) g.onclick = async () => { localStorage.setItem(GUEST_KEY, '1'); localStorage.removeItem(CUR_KEY); await loadAccount(); closeDlg(); toast('以访客身份浏览，申请 / 上报需登录'); go(S.route); };
+  const ow = o.querySelector('#lOwner'); if (ow) ow.onclick = importOwner;
+  const bk = o.querySelector('#lBack'); if (bk) bk.onclick = () => openLogin('login');
+  const rs = o.querySelector('#rRole'); if (rs) rs.onchange = () => { o.querySelector('#rOrgBox').style.display = rs.value === 'org' ? '' : 'none'; };
+  let face = 0;
+  o.querySelectorAll('[data-face]').forEach(b => b.onclick = () => { face = +b.dataset.face; o.querySelectorAll('.facepick').forEach(x => x.classList.toggle('on', x === b)); });
+  const rg = o.querySelector('#lReg'); if (rg) rg.onclick = async () => {
+    const nick = val('rNick').trim(); if (nick.length < 2) return toast('昵称至少 2 个字符', 'err');
+    const role = rs.value; const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await execute('INSERT INTO app_user(user_id,role,nickname,avatar) VALUES(?,?,?,?)', [id, 'citizen', nick, face]);
+    if (role === 'org') { const on = val('rOrgName').trim() || nick + '的救助站'; await execute('INSERT INTO organization(user_id,name,city,status) VALUES(?,?,?,?)', [id, on, val('rOrgCity') || '西安', 'pending']); const oid = (await one('SELECT MAX(id) m FROM organization')).m; await enqueue('org', oid); }
+    const accs2 = getAccounts(); accs2.unshift({ user_id: id, nickname: nick, role: 'citizen', avatar: face, orgPending: role === 'org' }); setAccounts(accs2);
+    await doLogin(id); confetti(); toast(role === 'org' ? '注册成功，机构资质待审核' : '注册成功，欢迎加入');
+  };
+  return o;
+}
 const notify = (u, e, b) => execute('INSERT INTO notification(user_id,event,biz_id) VALUES(?,?,?)', [u, e, b]);
 const enqueue = (t, i) => execute('INSERT INTO review_record(target_type,target_id) VALUES(?,?)', [t, i]);
 
 /* ---------- 动作 ---------- */
-async function saveProfile(f) { await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [session.user.user_id, f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); toast('档案已保存'); go('match'); }
-async function apply(a, reason = '希望领养') { const uid = session.user.user_id; const an = await one('SELECT * FROM animal WHERE id=?', [a.id]); if (!an || an.status !== 'available') return toast('该动物不可申请', 'err'); if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [uid, a.id])) return toast('存在在途申请', 'err'); if (!(await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid]))) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请'); await execute('INSERT INTO adoption_application(user_id,animal_id,reason) VALUES(?,?,?)', [uid, a.id, reason || '希望领养']); toast('申请已提交', 'ok', '机构将在初审后与你联系'); confetti(); go('myapps'); }
+async function saveProfile(f) { if (needLogin()) return; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); toast('档案已保存'); go('match'); }
+async function apply(a, reason = '希望领养') { if (needLogin()) return; const u = uid(); const an = await one('SELECT * FROM animal WHERE id=?', [a.id]); if (!an || an.status !== 'available') return toast('该动物不可申请', 'err'); if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [u, a.id])) return toast('存在在途申请', 'err'); if (!(await one('SELECT * FROM adopter_profile WHERE user_id=?', [u]))) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请'); await execute('INSERT INTO adoption_application(user_id,animal_id,reason) VALUES(?,?,?)', [u, a.id, reason || '希望领养']); toast('申请已提交', 'ok', '机构将在初审后与你联系'); confetti(); go('myapps'); }
 async function trans(ap, act) { if (act === 'reject') { await execute('UPDATE adoption_application SET status="rejected" WHERE id=?', [ap.id]); await execute('UPDATE animal SET status="available" WHERE id=?', [ap.animal_id]); await notify(ap.user_id, 'application_rejected', ap.id); toast('已驳回'); } else if (act === 'resubmit') { if (ap.resubmit_count >= 3) return toast('重提次数已达上限', 'err'); await execute('UPDATE adoption_application SET status="submitted",resubmit_count=resubmit_count+1 WHERE id=?', [ap.id]); toast('已重新提交'); } else { const n = FLOW[ap.status]; if (!n) return toast('当前状态不可流转', 'err'); await execute('UPDATE adoption_application SET status=? WHERE id=?', [n, ap.id]); if (n === 'signing') await execute('UPDATE animal SET status="reserved" WHERE id=?', [ap.animal_id]); if (n === 'adopted') await execute('UPDATE animal SET status="adopted" WHERE id=?', [ap.animal_id]); await notify(ap.user_id, 'application_' + n, ap.id); toast('已推进到 ' + STATUS_NAME[n]); } loadOrgApps(); }
 async function decide(r, pass, reason) { if (!pass && !reason) return toast('驳回必须填写原因', 'err'); await execute('UPDATE review_record SET status=?,reason=? WHERE id=?', [pass ? 'approved' : 'rejected', reason || '', r.id]); if (r.target_type === 'animal') await execute('UPDATE animal SET status=? WHERE id=?', [pass ? 'available' : 'off', r.target_id]); if (r.target_type === 'lead') await execute('UPDATE rescue_lead SET status=? WHERE id=?', [pass ? 'approved' : 'closed', r.target_id]); if (r.target_type === 'org') { await execute('UPDATE organization SET status=? WHERE id=?', [pass ? 'approved' : 'rejected', r.target_id]); if (pass) { const o = await one('SELECT * FROM organization WHERE id=?', [r.target_id]); await execute('UPDATE app_user SET role="org" WHERE user_id=?', [o.user_id]); } } toast(pass ? '审核通过' : '已驳回'); if (pass) confetti(); loadReviews(); }
-async function claim(l) { const org = await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('UPDATE rescue_lead SET status="claimed",org_id=? WHERE id=? AND status="approved"', [org?.id || 1, l.id]); const c = await one('SELECT status FROM rescue_lead WHERE id=?', [l.id]); if (c.status !== 'claimed') return toast('线索已被认领', 'err'); await notify(l.user_id, 'lead_claimed', l.id); toast('认领成功'); loadLeads(); }
-async function submitLead(f) { await execute('INSERT INTO rescue_lead(user_id,category,urgency,city,address,descr,status) VALUES(?,?,?,?,?,?,?)', [session.user.user_id, f.category, f.urgency, f.city, f.address, f.descr, 'pending']); const id = (await one('SELECT MAX(id) m FROM rescue_lead')).m; await enqueue('lead', id); toast('线索已提交，待审核'); go('leads'); }
-async function publishAnimal(f) { const org = await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('INSERT INTO animal(org_id,name,species,breed,age,gender,city,care_level,monthly_cost,tags,status,health,descr) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [org?.id || 1, f.name, f.species, f.breed, f.age, f.gender, f.city || org?.city, f.care_level, f.monthly_cost, JSON.stringify(f.tags), 'pending', f.health, f.descr]); const id = (await one('SELECT MAX(id) m FROM animal')).m; await enqueue('animal', id); toast('已提交审核'); }
+async function claim(l) { const org = (uid() && await one('SELECT * FROM organization WHERE user_id=? AND status="approved"', [uid()])) || await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('UPDATE rescue_lead SET status="claimed",org_id=? WHERE id=? AND status="approved"', [org?.id || 1, l.id]); const c = await one('SELECT status FROM rescue_lead WHERE id=?', [l.id]); if (c.status !== 'claimed') return toast('线索已被认领', 'err'); await notify(l.user_id, 'lead_claimed', l.id); toast('认领成功'); loadLeads(); }
+async function submitLead(f) { if (needLogin()) return; await execute('INSERT INTO rescue_lead(user_id,category,urgency,city,address,descr,status) VALUES(?,?,?,?,?,?,?)', [uid(), f.category, f.urgency, f.city, f.address, f.descr, 'pending']); const id = (await one('SELECT MAX(id) m FROM rescue_lead')).m; await enqueue('lead', id); toast('线索已提交，待审核'); go('leads'); }
+async function publishAnimal(f) { const org = (uid() && await one('SELECT * FROM organization WHERE user_id=? AND status="approved"', [uid()])) || await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('INSERT INTO animal(org_id,name,species,breed,age,gender,city,care_level,monthly_cost,tags,status,health,descr) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [org?.id || 1, f.name, f.species, f.breed, f.age, f.gender, f.city || org?.city, f.care_level, f.monthly_cost, JSON.stringify(f.tags), 'pending', f.health, f.descr]); const id = (await one('SELECT MAX(id) m FROM animal')).m; await enqueue('animal', id); toast('已提交审核'); }
 
 /* ---------- 组件 ---------- */
-const vr = () => S.viewRole || S.role;
+const vr = () => S.viewRole || (S.role === 'guest' || S.role === 'none' ? 'citizen' : S.role);
 const nav = () => { const b = [['home', '首页'], ['animals', '待领养'], ['science', '科普库'], ['news', '公益资讯'], ['leads', '线索大厅']]; const e = vr() === 'citizen' ? [['match', '智能匹配'], ['profile', '我的档案'], ['myapps', '我的申请']] : vr() === 'org' ? [['match', '智能匹配'], ['organimal', '发布动物'], ['orgapps', '申请处理']] : [['match', '智能匹配'], ['organimal', '发布动物'], ['orgapps', '申请处理'], ['review', '审核'], ['stats', '看板']]; return [...b, ...e]; };
 const ring = t => `<div class="ring" style="--p:${t}"><span class="num" data-count="${t}">0</span></div>`;
 const bars = d => `<div class="dims">${d.map(x => `<div class="dim"><span class="dl">${x.label}</span><span class="bar"><i data-w="${x.score}"></i></span><span class="dv">${x.score}</span></div>`).join('')}</div>`;
@@ -198,7 +269,7 @@ function shell() {
   <nav class="menu">${nav().map(([k, t]) => `<a href="#/${k}" class="${S.route === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
   <button class="sbtn" data-cmd>${ic('search', 14)}<span>搜索</span><span class="ck2">⌘K</span></button>
   ${S.role === 'admin' ? `<div class="ports">${[['citizen', '市民门户'], ['org', '机构工作台'], ['admin', '管理后台']].map(([r, t]) => `<button data-port="${r}" class="${vr() === r ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
-  <div class="who"><span class="avatar">${esc((S.nickname || '客')[0])}</span><span class="nick">${esc(S.nickname || '访客')}<em>${{ citizen: '市民', org: '机构', admin: '管理员' }[vr()]}</em></span></div></div></header>
+  <div class="whobox">${S.uid ? `<button class="who" data-who aria-label="账号菜单"><span class="avatar">${faceSVG(S.avatar, 30)}</span><span class="nick">${esc(S.nickname)}<em>${ROLE_NAME[vr()] || '市民'}</em></span></button>${S.amenu ? `<div class="amenu"><div class="acur">${faceSVG(S.avatar, 26)}<span>${esc(S.nickname)}<em>${ROLE_NAME[S.role] || '市民'}</em></span></div>${S.accounts.filter(a => a.user_id !== S.uid).map(a => `<button class="accrow" data-acc="${esc(a.user_id)}">${faceSVG(a.avatar, 24)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}</em></span></button>`).join('')}<button class="accrow" data-newacc>${ic('paw', 16)}<span>登录 / 注册其他账号</span></button><button class="accrow out" data-logout>${ic('x', 16)}<span>退出登录</span></button></div>` : ''}` : `<button class="btn sm" data-login>${ic('paw', 14)} 登录 / 注册</button>`}</div></div></header>
   <main class="wrap" id="view"></main>
   <footer class="foot"><div class="fin"><div><h5>归家 · 领养匹配平台</h5><p>让每一个等待的生命，都被温柔以待。</p><p>毕业设计 · 商业化演示版</p></div>
   <div><h5>导航</h5><a href="#/animals">待领养动物</a><a href="#/science">科普知识库</a><a href="#/match">智能匹配</a><a href="#/leads">求助线索</a></div>
@@ -306,7 +377,7 @@ function vProfile() { const p = S.profile || {}; const v = (k, d) => p[k] ?? d;
   <button class="btn" id="saveProfile">保存并匹配</button></div></section>`;
 }
 function vMyApps() { return `<section class="sec"><span class="idx">APPLICATIONS</span><h2>我的领养申请</h2><div class="panel" style="margin-top:20px"><table><thead><tr><th>编号</th><th>动物</th><th>状态</th><th>重提</th><th>时间</th></tr></thead><tbody>${S.myapps.map(a => `<tr><td>${a.id}</td><td>${a.animal_id}</td><td><span class="st ${a.status}">${STATUS_NAME[a.status] || a.status}</span></td><td>${a.resubmit_count}</td><td class="meta">${esc(a.created_at)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">还没有申请</td></tr>'}</tbody></table></div></section>`; }
-function vLeads() { return `<section class="sec"><div class="sechead"><div><span class="idx">RESCUE</span><h2>求助线索大厅</h2></div>${S.role === 'citizen' ? '<button class="btn" id="newLead">上报线索</button>' : ''}</div><div class="panel"><table><thead><tr><th>分类</th><th>紧急度</th><th>城市</th><th>地点</th><th>状态</th><th></th></tr></thead><tbody>${S.leads.map(l => `<tr><td>${esc(l.category)}</td><td><span class="urg ${l.urgency}">${esc(l.urgency)}</span></td><td>${esc(l.city)}</td><td>${esc(l.address)}</td><td><span class="st ${l.status}">${STATUS_NAME[l.status] || l.status}</span></td><td>${S.role !== 'citizen' && l.status === 'approved' ? `<button class="btn ghost sm" data-claim="${l.id}">认领</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">暂无线索</td></tr>'}</tbody></table></div></section>`; }
+function vLeads() { return `<section class="sec"><div class="sechead"><div><span class="idx">RESCUE</span><h2>求助线索大厅</h2></div>${S.role === 'citizen' || S.role === 'guest' || S.role === 'none' ? '<button class="btn" id="newLead">上报线索</button>' : ''}</div><div class="panel"><table><thead><tr><th>分类</th><th>紧急度</th><th>城市</th><th>地点</th><th>状态</th><th></th></tr></thead><tbody>${S.leads.map(l => `<tr><td>${esc(l.category)}</td><td><span class="urg ${l.urgency}">${esc(l.urgency)}</span></td><td>${esc(l.city)}</td><td>${esc(l.address)}</td><td><span class="st ${l.status}">${STATUS_NAME[l.status] || l.status}</span></td><td>${(S.role === 'org' || S.role === 'admin') && l.status === 'approved' ? `<button class="btn ghost sm" data-claim="${l.id}">认领</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">暂无线索</td></tr>'}</tbody></table></div></section>`; }
 function vOrgAnimal() { return `<section class="sec"><span class="idx">PUBLISH</span><h2>发布待领养动物</h2><div class="panel form" style="margin-top:20px"><label>名字<input id="aName"></label><label>物种<select id="aSpecies"><option>猫</option><option>狗</option></select></label><label>品种<input id="aBreed"></label><label>年龄<input id="aAge"></label><label>性别<select id="aGender"><option>母</option><option>公</option></select></label><label>照护难度<select id="aCare"><option>低</option><option selected>中</option><option>高</option></select></label><label>月开销<input type="number" id="aCost" value="500"></label><label>性格标签<input id="aTags"></label><label>健康<input id="aHealth"></label><label>简介<input id="aDescr"></label><button class="btn" id="pubAnimal">提交审核</button><p class="meta">先审后发：管理员通过后上架。</p></div></section>`; }
 function vOrgApps() { return `<section class="sec"><span class="idx">PROCESS</span><h2>领养申请处理</h2><div class="panel" style="margin-top:20px"><table><thead><tr><th>编号</th><th>动物</th><th>状态</th><th>操作</th></tr></thead><tbody>${S.orgapps.map(a => `<tr><td>${a.id}</td><td>${a.animal_id}</td><td><span class="st ${a.status}">${STATUS_NAME[a.status] || a.status}</span></td><td><button class="btn ghost sm" data-trans="${a.id}" data-action="next">推进</button> <button class="btn ghost sm" data-trans="${a.id}" data-action="reject">驳回</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">暂无申请</td></tr>'}</tbody></table></div></section>`; }
 function vReview() { return `<section class="sec"><span class="idx">REVIEW</span><h2>内容审核队列</h2><div class="panel" style="margin-top:20px"><table><thead><tr><th>编号</th><th>类型</th><th>目标</th><th>时间</th><th>操作</th></tr></thead><tbody>${S.reviews.map(r => `<tr><td>${r.id}</td><td>${{ animal: '动物', lead: '线索', org: '机构' }[r.target_type] || r.target_type}</td><td>${r.target_id}</td><td class="meta">${esc(r.created_at)}</td><td><button class="btn sm" data-decide="${r.id}" data-pass="1">通过</button> <button class="btn ghost sm" data-decide="${r.id}" data-pass="0">驳回</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">队列已清空</td></tr>'}</tbody></table></div></section>`; }
@@ -429,13 +500,18 @@ function bind() {
   on('#fQ', 'change', e => { S.q = e.target.value; loadAnimals().then(render); });
   on('#sciCat', 'change', e => { S.sciCat = e.target.value; render(); });
   on('#sciQ', 'change', e => { S.sciQ = e.target.value; render(); });
-  on('[data-apply]', 'click', e => { const id = +e.currentTarget.dataset.apply; const a = S.all.find(x => x.id === id) || S.detail || S.match?.items.find(m => m.animal.id === id)?.animal; if (a) openApplyDialog(a); });
+  on('[data-apply]', 'click', e => { if (needLogin()) return; const id = +e.currentTarget.dataset.apply; const a = S.all.find(x => x.id === id) || S.detail || S.match?.items.find(m => m.animal.id === id)?.animal; if (a) openApplyDialog(a); });
   on('[data-cmd]', 'click', openCmd);
   on('[data-port]', 'click', e => { S.viewRole = e.currentTarget.dataset.port; render(); });
   on('#rematch', 'click', () => loadMatch().then(render));
-  on('#fillExample', 'click', async () => { const f = EXAMPLE.profile; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [session.user.user_id, f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); loadMatch().then(render); });
+  on('#fillExample', 'click', async () => { if (needLogin()) return; const f = EXAMPLE.profile; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); loadMatch().then(render); });
   on('#saveProfile', 'click', () => saveProfile({ city: val('pCity'), housing_type: val('pHousing'), sealed_window: ck('pSealed'), landlord_ok: ck('pLandlord'), hours_per_day: +val('pHours'), monthly_budget: +val('pBudget'), exp_years: +val('pExp'), family_agree: ck('pAgree'), no_allergy: ck('pAllergy'), has_infant: ck('pInfant'), cross_city_ok: 0, preferred_species: val('pSpecies'), pref_tags: val('pTags').split(',').map(x => x.trim()).filter(Boolean) }));
-  on('#newLead', 'click', openLeadDialog);
+  on('#newLead', 'click', () => { if (needLogin()) return; openLeadDialog(); });
+  on('[data-who]', 'click', () => { S.amenu = !S.amenu; render(); });
+  on('[data-login]', 'click', () => openLogin());
+  on('[data-newacc]', 'click', () => { S.amenu = false; openLogin(); });
+  on('[data-logout]', 'click', doLogout);
+  on('[data-acc]', 'click', e => doLogin(e.currentTarget.dataset.acc));
   on('[data-claim]', 'click', e => claim(S.leads.find(l => l.id === +e.currentTarget.dataset.claim)));
   on('#pubAnimal', 'click', () => publishAnimal({ name: val('aName'), species: val('aSpecies'), breed: val('aBreed'), age: val('aAge'), gender: val('aGender'), care_level: val('aCare'), monthly_cost: +val('aCost'), tags: val('aTags').split(',').map(x => x.trim()).filter(Boolean), health: val('aHealth'), descr: val('aDescr'), city: '' }));
   on('[data-trans]', 'click', e => trans(S.orgapps.find(a => a.id === +e.currentTarget.dataset.trans), e.currentTarget.dataset.action));
@@ -557,10 +633,11 @@ export async function mount(el) {
   const resp = await fetch('./_tiana/session', { credentials: 'same-origin', cache: 'no-store' });
   if (!resp.ok) { el.innerHTML = '<div class="boot">请重新登录 Tiana 后刷新。</div>'; return; }
   session = await resp.json();
-  await initDb(); await ensureUser();
+  await initDb(); await loadAccount();
   window.addEventListener('hashchange', parseHash);
   window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); }); const y = scrollY; const top = document.querySelector('.top'); if (top) { if (y > lastY && y > 300) top.classList.add('hide'); else top.classList.remove('hide'); } lastY = y; if (window.__filmScrub) window.__filmScrub(); document.querySelectorAll('.sechead h2,.phead h1').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) scramble(el); }); }, { passive: true });
   parseHash();
+  if (S.role === 'none') openLogin();
   const hideBoot = () => { const s = document.getElementById('tiana-startup'); if (s) s.remove(); };
   hideBoot(); setTimeout(hideBoot, 300); setTimeout(hideBoot, 1200);
   initMotion();
