@@ -590,3 +590,74 @@ html[data-theme="light"]{--paper:#F3F4F2;--paper2:#E9EBE7;--card:#FCFDFB;--line:
 .arej b{font-size:14px}
 .arej span{font-size:12.5px;opacity:.85}
 @media (max-width:640px){.steps li span{font-size:10.5px}.steps i{width:23px;height:23px}.steps li::before{top:11px}}
+
+/* ===== 通知中心 ===== */
+.nbox{position:relative;flex:0 0 auto}
+.nbell{position:relative;width:38px;height:38px;border:1px solid var(--line);background:var(--card);border-radius:50%;display:grid;place-items:center;color:var(--green);cursor:pointer;transition:.2s}
+.nbell:hover,.nbell.on{background:var(--green);color:var(--paper);border-color:var(--green);transform:translateY(-1px)}
+.nbell i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--clay);color:#fff;font:700 10px/18px var(--mono);font-style:normal;border:2px solid var(--paper)}
+.nmenu{position:absolute;right:0;top:calc(100% + 10px);width:340px;max-width:calc(100vw - 32px);background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 22px 54px rgba(16,22,19,.18);z-index:90;overflow:hidden}
+.nhead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
+.nhead b{font-family:var(--serif);color:var(--green);font-size:16px}
+.nhead button{border:0;background:none;color:var(--accent);font:700 12px var(--sans);cursor:pointer;padding:4px 6px}
+.nhead button:disabled{color:var(--sub);opacity:.55;cursor:default}
+.nlist{max-height:380px;overflow-y:auto;padding:6px}
+.nitem2{width:100%;display:flex;gap:10px;align-items:flex-start;text-align:left;border:0;background:transparent;border-radius:12px;padding:11px 10px;cursor:pointer;transition:.18s}
+.nitem2:hover{background:var(--paper2)}
+.nitem2 .ndot{width:8px;height:8px;border-radius:50%;background:transparent;margin-top:7px;flex:0 0 auto}
+.nitem2.unread{background:rgba(111,199,156,.10)}
+.nitem2.unread .ndot{background:var(--accent);box-shadow:0 0 0 4px rgba(47,158,110,.13)}
+.nitem2 b{display:block;font-size:13.5px;color:var(--green);font-weight:700}
+.nitem2 p{margin:2px 0 4px;font-size:12.5px;line-height:1.55;color:var(--ink2)}
+.nitem2 em{font-style:normal;font:11px var(--mono);color:var(--sub)}
+.nempty{padding:34px 18px;text-align:center;color:var(--sub);font-size:13px}
+
+/* ===== 多维筛选 ===== */
+.filterpanel{margin:18px 0 26px;padding:16px;border:1px solid var(--line);background:rgba(255,253,248,.72);border-radius:var(--r)}
+.filterpanel .filters{gap:9px}
+.filterpanel select,.filterpanel input{padding:9px 14px;font-size:13px;background:var(--card)}
+.filtermeta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font:12px var(--mono);color:var(--sub)}
+.filtermeta b{color:var(--green);font-size:13px}
+.filterreset{border:1px dashed var(--clay);background:transparent;color:var(--clay);border-radius:999px;padding:8px 14px;font:700 12.5px var(--sans);cursor:pointer}
+.filterreset:hover{background:#FDECE8}
+.cacts{display:inline-flex;align-items:center;gap:10px}
+.cmpmin{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:999px;padding:4px 9px;cursor:pointer;user-select:none;transition:.18s;background:var(--card)}
+.cmpmin svg{width:11px;height:11px}
+.cmpmin:hover,.cmpmin.on{border-color:var(--accent);color:var(--green);background:#E5F4EC}
+.cmpmin.on{font-weight:700}
+
+/* ===== 对比悬浮栏 ===== */
+.cmpdock{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:10px 12px 10px 14px;background:rgba(18,59,44,.96);color:var(--paper);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 22px 50px rgba(16,22,19,.34);backdrop-filter:blur(14px)}
+.cmpitems{display:flex;gap:7px;flex-wrap:wrap;max-width:56vw}
+.cmpchip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:999px;padding:3px 8px 3px 4px;font-size:12px;white-space:nowrap}
+.cmpchip img,.cmpchip .paw{width:24px;height:24px;border-radius:50%;object-fit:cover;background:var(--paper2)}
+.cmpchip b{font-weight:600}
+.cmpchip i{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);cursor:pointer;font-style:normal}
+.cmpchip i:hover{background:var(--clay)}
+.cmpdock .btn{padding:8px 16px;font-size:13px}
+.cmpdock .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.cmpclear{border:0;background:none;color:rgba(246,242,234,.68);font-size:12px;cursor:pointer;padding:4px}
+.cmpclear:hover{color:#fff}
+@media (max-width:720px){.cmpdock{bottom:12px;flex-wrap:wrap;border-radius:18px;justify-content:center}.cmpitems{max-width:100%;justify-content:center}.filtermeta span:last-child{display:none}}
+
+/* ===== 对比弹窗 ===== */
+.cmpwrap{width:min(980px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column}
+.cmphead{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.cmphead h3{margin:0;font-family:var(--serif);color:var(--green);font-size:26px}
+.xbtn{width:34px;height:34px;border:1px solid var(--line);background:var(--card);border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--ink2)}
+.xbtn:hover{background:var(--paper2)}
+.cmpscroll{overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.cmptable{border-collapse:collapse;width:100%;min-width:680px}
+.cmptable th,.cmptable td{border-bottom:1px solid var(--line);padding:13px 15px;text-align:left;vertical-align:top;font-size:13px;line-height:1.6}
+.cmptable tbody th{width:118px;background:var(--paper2);color:var(--green);font-family:var(--serif);white-space:nowrap}
+.cmptable tbody th i{display:block;margin-top:4px;font:700 10px/1 var(--sans);color:var(--amber);font-style:normal}
+.cmptable tr.diff td{background:rgba(217,142,50,.075)}
+.cmptable tr.diff th{box-shadow:inset 3px 0 0 var(--amber)}
+.cmpanimal{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;min-width:150px}
+.cmpanimal img,.cmpanimal .athumb{width:112px;height:112px;border-radius:14px;object-fit:cover;background:var(--paper2)}
+.cmpanimal b{font-family:var(--serif);font-size:17px;color:var(--green)}
+.cmpanimal span{font-size:12px;color:var(--sub)}
+.cmpanimal .btn{margin-top:7px}
+.cmpnote{margin:10px 2px 0;color:var(--sub);font-size:12px}
+.ovl .dlg:has(.cmpwrap){max-width:1020px;padding:18px}
+.cmpwrap{max-height:82vh}

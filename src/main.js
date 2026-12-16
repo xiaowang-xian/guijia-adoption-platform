@@ -45,7 +45,7 @@ async function initDb() {
 const one = async (s, a) => (await execute(s, a))[0] || null;
 
 /* ---------- 状态 ---------- */
-const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '' }, q: '', favOnly: false, detail: null, match: null, profile: null, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false };
+const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, match: null, profile: null, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0 };
 const FLOW = { submitted: 'first_passed', first_passed: 'interview', interview: 'home_check', home_check: 'signing', signing: 'adopted', adopted: 'followup', followup: 'archived' };
 const FAV_KEY = 'gj_favs';
 const FAV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
@@ -55,6 +55,45 @@ function toggleFav(id) { const f = getFavs(); const i = f.indexOf(id); let added
 const favBtn = (id, big = false) => big
   ? `<button class="favtoggle ${isFav(id) ? 'on' : ''}" data-fav="${id}">${FAV_SVG}<span>${isFav(id) ? '已收藏' : '收藏'}</span></button>`
   : `<span class="favbtn ${isFav(id) ? 'on' : ''}" data-fav="${id}" role="button" aria-label="收藏">${FAV_SVG}</span>`;
+const CMP_KEY = 'gj_compare';
+const getCompare = () => { try { return JSON.parse(localStorage.getItem(CMP_KEY) || '[]').slice(0, 3); } catch { return []; } };
+const setCompare = ids => { S.compare = ids.slice(0, 3); localStorage.setItem(CMP_KEY, JSON.stringify(S.compare)); };
+const toggleCompare = id => {
+  const ids = getCompare(); const i = ids.indexOf(id);
+  if (i >= 0) { ids.splice(i, 1); setCompare(ids); return false; }
+  if (ids.length >= 3) { toast('最多同时对比 3 只', 'err', '可先移除一只再加入'); return null; }
+  ids.push(id); setCompare(ids); return true;
+};
+S.compare = getCompare();
+const isNeutered = a => a.neutered != null ? !!a.neutered : /已绝育/.test(a.health || '');
+const isVaccinated = a => a.vaccinated != null ? !!a.vaccinated : /已免疫/.test(a.health || '');
+const needWindow = a => a.species === '猫' || /封窗|坠楼/.test(`${a.health || ''}${a.descr || ''}`);
+function animalSize(a) {
+  if (a.size) return a.size;
+  if (a.species === '猫') return '小型';
+  const t = `${a.breed || ''}${a.descr || ''}`;
+  if (/肩高超限|体型虽大|大型|拉布拉多|金毛|阿拉斯加|哈士奇|牧羊犬/.test(t)) return '中大型';
+  if (/梗犬|泰迪|柯基|比熊|博美|吉娃娃|小型/.test(t)) return '小型';
+  return '中型';
+}
+const YESNO = v => v ? '是' : '否';
+function visibleAnimals() {
+  const f = S.filter;
+  let list = S.favOnly ? S.all.filter(a => isFav(a.id)) : S.animals;
+  return list.filter(a => {
+    if (f.gender && a.gender !== f.gender) return false;
+    if (f.care && a.care_level !== f.care) return false;
+    if (f.neutered === '1' && !isNeutered(a)) return false;
+    if (f.neutered === '0' && isNeutered(a)) return false;
+    if (f.vaccinated === '1' && !isVaccinated(a)) return false;
+    if (f.vaccinated === '0' && isVaccinated(a)) return false;
+    if (f.size && animalSize(a) !== f.size) return false;
+    if (f.window === 'need' && !needWindow(a)) return false;
+    if (f.window === 'free' && needWindow(a)) return false;
+    return true;
+  });
+}
+const activeFilterCount = () => Object.values(S.filter).filter(Boolean).length + (S.favOnly ? 1 : 0) + (S.q ? 1 : 0);
 const STATUS_NAME = { submitted: '已提交', first_passed: '初审通过', interview: '面谈', home_check: '家访', signing: '签约', adopted: '已领养', followup: '回访', archived: '归档', rejected: '已驳回', withdrawn: '已撤回', pending: '待审核', approved: '已通过', claimed: '已认领', processing: '处理中', resolved: '已解决', closed: '已关闭', available: '待领养', reserved: '已预订', off: '暂不开放' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tags = a => { try { return JSON.parse(a.tags || '[]'); } catch { return []; } };
@@ -73,7 +112,7 @@ function toast(m, k = 'ok', desc) {
   setTimeout(() => { el.style.transition = '.3s'; el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 320); }, 4000);
 }
 /* 图标 / 标识 / 空态 / FAQ（线性 SVG，替代 emoji） */
-function ic(n, s = 16) { if (n === 'paw') return '<img src="' + EMO('paw-prints') + '" width="' + s + '" height="' + s + '" alt="">'; const p = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', paw: '<circle cx="7" cy="8" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="17" cy="8" r="2.2"/><path d="M12 12c-3 0-5.5 2.4-5.5 5 0 1.6 1.2 2.6 2.7 2.6 1 0 1.8-.4 2.8-.4s1.8.4 2.8.4c1.5 0 2.7-1 2.7-2.6 0-2.6-2.5-5-5.5-5z"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>', heart: '<path d="M12 20s-7-4.6-9-9c-1.2-2.8.6-6 3.8-6 2 0 3.4 1.2 4.2 2.6C11.8 6.2 13.2 5 15.2 5c3.2 0 5 3.2 3.8 6-2 4.4-9 9-9 9z"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.5-6.5-1.4 1.4M6.9 17.1l-1.4 1.4m0-13 1.4 1.4m10.2 10.2 1.4 1.4"/>' }[n] || ''; return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
+function ic(n, s = 16) { if (n === 'paw') return '<img src="' + EMO('paw-prints') + '" width="' + s + '" height="' + s + '" alt="">'; const p = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', paw: '<circle cx="7" cy="8" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="17" cy="8" r="2.2"/><path d="M12 12c-3 0-5.5 2.4-5.5 5 0 1.6 1.2 2.6 2.7 2.6 1 0 1.8-.4 2.8-.4s1.8.4 2.8.4c1.5 0 2.7-1 2.7-2.6 0-2.6-2.5-5-5.5-5z"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>', heart: '<path d="M12 20s-7-4.6-9-9c-1.2-2.8.6-6 3.8-6 2 0 3.4 1.2 4.2 2.6C11.8 6.2 13.2 5 15.2 5c3.2 0 5 3.2 3.8 6-2 4.4-9 9-9 9z"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.5-6.5-1.4 1.4M6.9 17.1l-1.4 1.4m0-13 1.4 1.4m10.2 10.2 1.4 1.4"/>', bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>' }[n] || ''; return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
 const LOGO = '<img class="logo-mark" src="assets/logo.png" width="34" height="34" alt="归家 logo">';
 const emptyState = (t, d, btn) => `<div class="emptyx"><svg width="72" height="52" viewBox="0 0 72 52" fill="none" stroke="#7A857C" stroke-width="1.6" stroke-linecap="round"><path d="M10 40c0-14 11-24 26-24s26 10 26 24"/><path d="M10 40h52"/><path d="M22 16l-3-8 8 3M50 16l3-8-8 3"/><path d="M28 32h.01M44 32h.01"/><path d="M32 38c1.5 1.4 6.5 1.4 8 0"/><path d="M6 46h60"/></svg><b>${t}</b><span>${d || ''}</span>${btn || ''}</div>`;
 const FAQ = [['领养需要满足什么硬性条件？', '成年、有稳定住所与收入；租房需房东书面许可；养猫需封窗；家人同意且无严重过敏。平台会在初审与家访逐项核对。'], ['为什么匹配分数高仍可能被拒？', '分数只是排序参考，机构面谈与家访拥有一票否决权；在途申请、跨城安置条件不足等都会导致驳回。'], ['领养后还要接受回访吗？', '要。签约后进入回访期，机构按约定上门或视频回访；虐待、遗弃、转卖将追责并列入黑名单。'], ['可以只助养不领养吗？', '可以。助养承担部分口粮与医疗，动物仍由机构照护；助养期满可优先转为领养。']];
@@ -114,6 +153,31 @@ function openReasonDialog(r) {
   <div class="drow"><button class="btn ghost" id="dCancel">取消</button><button class="btn" id="dOk">确认驳回</button></div>`);
   $('dCancel').onclick = closeDlg;
   $('dOk').onclick = () => { const reason = val('dReason'); if (!reason) return toast('驳回必须填写原因', 'err'); closeDlg(); decide(r, false, reason); };
+}
+function openCompare() {
+  const animals = getCompare().map(id => S.all.find(a => a.id === id)).filter(Boolean);
+  if (animals.length < 2) return toast('至少选择 2 只动物', 'err', '在卡片底部点「对比」加入，最多 3 只');
+  const rows = [
+    ['品种', a => `${a.species} · ${a.breed || '—'}`],
+    ['年龄 / 性别', a => `${a.age || '—'} · ${a.gender || '—'}`],
+    ['所在城市', a => a.city || '—'],
+    ['估算体型', a => `${animalSize(a)}（按品种/描述估算）`],
+    ['照护难度', a => `${a.care_level || '—'}难度`],
+    ['预估月开销', a => a.monthly_cost ? `${a.monthly_cost} 元` : '—'],
+    ['绝育', a => YESNO(isNeutered(a))],
+    ['免疫', a => YESNO(isVaccinated(a))],
+    ['封窗要求', a => needWindow(a) ? '建议封窗 / 封闭阳台' : '无强制封窗提示'],
+    ['性格标签', a => tags(a).join('、') || '—'],
+    ['健康状况', a => a.health || '—'],
+    ['救助故事', a => a.descr || '—']
+  ];
+  const html = `<div class="cmpwrap"><div class="cmphead"><div><span class="idx">COMPARE</span><h3>动物对比</h3></div><button class="xbtn" id="cmpClose" aria-label="关闭">${ic('x', 16)}</button></div>
+  <div class="cmpscroll"><table class="cmptable"><thead><tr><th></th>${animals.map(a => `<th><div class="cmpanimal">${a.photo ? `<img src="${ph(a.photo)}" alt="${esc(a.name)}">` : `<span class="athumb">${PAW}</span>`}<b>${esc(a.name)}</b><span>${esc(a.breed || a.species)}</span><button class="btn sm" data-cmpapply="${a.id}">申请领养</button></div></th>`).join('')}</tr></thead>
+  <tbody>${rows.map(([label, fn]) => { const vals = animals.map(fn); const diff = new Set(vals).size > 1; return `<tr class="${diff ? 'diff' : ''}"><th>${label}${diff ? '<i>有差异</i>' : ''}</th>${vals.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
+  <p class="cmpnote">体型为依据品种与救助描述的估算值；绝育、免疫与健康信息来自救助机构档案。</p></div>`;
+  const o = openDlg(html);
+  o.querySelector('#cmpClose').onclick = closeDlg;
+  o.querySelectorAll('[data-cmpapply]').forEach(b => b.onclick = () => { const a = animals.find(x => x.id === +b.dataset.cmpapply); closeDlg(); if (needLogin()) return; openApplyDialog(a); });
 }
 let cmdSel = 0, cmdItems = [];
 function closeCmd() { const o = document.getElementById('cmdovl'); if (o) o.remove(); }
@@ -254,10 +318,39 @@ function openLogin(tab = 'login') {
 }
 const notify = (u, e, b) => execute('INSERT INTO notification(user_id,event,biz_id) VALUES(?,?,?)', [u, e, b]);
 const enqueue = (t, i) => execute('INSERT INTO review_record(target_type,target_id) VALUES(?,?)', [t, i]);
+const NOTIF_META = {
+  application_submitted: ['申请已提交', '机构将在 48 小时内完成初审', '#/myapps'],
+  application_first_passed: ['初审通过', '请留意机构的面谈安排', '#/myapps'],
+  application_interview: ['进入面谈环节', '保持电话畅通，确认面谈时间', '#/myapps'],
+  application_home_check: ['进入家访环节', '请提前确认封窗、居住与同住人条件', '#/myapps'],
+  application_signing: ['进入签约环节', '动物将为你保留，准备领养协议与材料', '#/myapps'],
+  application_adopted: ['领养成功', '欢迎给它一个真正的家，记得按时回访', '#/myapps'],
+  application_rejected: ['申请未通过', '可查看原因，完善资料后重新提交', '#/myapps'],
+  lead_claimed: ['求助线索已被认领', '救助机构会尽快联系你核实情况', '#/leads']
+};
+async function loadNotifs() {
+  if (!uid()) { S.notifs = []; S.unread = 0; return; }
+  S.notifs = await execute('SELECT * FROM notification WHERE user_id=? ORDER BY id DESC LIMIT 20', [uid()]);
+  S.unread = S.notifs.filter(n => !n.read).length;
+}
+async function readNotif(n) {
+  if (!n.read) { await execute('UPDATE notification SET read=1 WHERE id=?', [n.id]); n.read = 1; S.unread = Math.max(0, S.unread - 1); }
+  S.nopen = false;
+  const href = NOTIF_META[n.event]?.[2];
+  if (href) {
+    if (location.hash === href) await go(href.slice(2).split('/')[0]);
+    else location.hash = href;
+  } else render();
+}
+async function readAllNotifs() {
+  if (!uid() || !S.unread) return;
+  await execute('UPDATE notification SET read=1 WHERE user_id=? AND read=0', [uid()]);
+  S.notifs.forEach(n => { n.read = 1; }); S.unread = 0; render(); toast('全部通知已读');
+}
 
 /* ---------- 动作 ---------- */
 async function saveProfile(f) { if (needLogin()) return; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); toast('档案已保存'); go('match'); }
-async function apply(a, reason = '希望领养') { if (needLogin()) return; const u = uid(); const an = await one('SELECT * FROM animal WHERE id=?', [a.id]); if (!an || an.status !== 'available') return toast('该动物不可申请', 'err'); if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [u, a.id])) return toast('存在在途申请', 'err'); if (!(await one('SELECT * FROM adopter_profile WHERE user_id=?', [u]))) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请'); await execute('INSERT INTO adoption_application(user_id,animal_id,reason) VALUES(?,?,?)', [u, a.id, reason || '希望领养']); toast('申请已提交', 'ok', '机构将在初审后与你联系'); confetti(); go('myapps'); }
+async function apply(a, reason = '希望领养') { if (needLogin()) return; const u = uid(); const an = await one('SELECT * FROM animal WHERE id=?', [a.id]); if (!an || an.status !== 'available') return toast('该动物不可申请', 'err'); if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [u, a.id])) return toast('存在在途申请', 'err'); if (!(await one('SELECT * FROM adopter_profile WHERE user_id=?', [u]))) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请'); await execute('INSERT INTO adoption_application(user_id,animal_id,reason) VALUES(?,?,?)', [u, a.id, reason || '希望领养']); const aid = (await one('SELECT MAX(id) m FROM adoption_application WHERE user_id=?', [u])).m; await notify(u, 'application_submitted', aid); toast('申请已提交', 'ok', '机构将在初审后与你联系'); confetti(); go('myapps'); }
 async function trans(ap, act) { if (act === 'reject') { await execute('UPDATE adoption_application SET status="rejected" WHERE id=?', [ap.id]); await execute('UPDATE animal SET status="available" WHERE id=?', [ap.animal_id]); await notify(ap.user_id, 'application_rejected', ap.id); toast('已驳回'); } else if (act === 'resubmit') { if (ap.resubmit_count >= 3) return toast('重提次数已达上限', 'err'); await execute('UPDATE adoption_application SET status="submitted",resubmit_count=resubmit_count+1 WHERE id=?', [ap.id]); toast('已重新提交'); } else { const n = FLOW[ap.status]; if (!n) return toast('当前状态不可流转', 'err'); await execute('UPDATE adoption_application SET status=? WHERE id=?', [n, ap.id]); if (n === 'signing') await execute('UPDATE animal SET status="reserved" WHERE id=?', [ap.animal_id]); if (n === 'adopted') await execute('UPDATE animal SET status="adopted" WHERE id=?', [ap.animal_id]); await notify(ap.user_id, 'application_' + n, ap.id); toast('已推进到 ' + STATUS_NAME[n]); } loadOrgApps(); }
 async function decide(r, pass, reason) { if (!pass && !reason) return toast('驳回必须填写原因', 'err'); await execute('UPDATE review_record SET status=?,reason=? WHERE id=?', [pass ? 'approved' : 'rejected', reason || '', r.id]); if (r.target_type === 'animal') await execute('UPDATE animal SET status=? WHERE id=?', [pass ? 'available' : 'off', r.target_id]); if (r.target_type === 'lead') await execute('UPDATE rescue_lead SET status=? WHERE id=?', [pass ? 'approved' : 'closed', r.target_id]); if (r.target_type === 'org') { await execute('UPDATE organization SET status=? WHERE id=?', [pass ? 'approved' : 'rejected', r.target_id]); if (pass) { const o = await one('SELECT * FROM organization WHERE id=?', [r.target_id]); await execute('UPDATE app_user SET role="org" WHERE user_id=?', [o.user_id]); } } toast(pass ? '审核通过' : '已驳回'); if (pass) confetti(); loadReviews(); }
 async function claim(l) { const org = (uid() && await one('SELECT * FROM organization WHERE user_id=? AND status="approved"', [uid()])) || await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('UPDATE rescue_lead SET status="claimed",org_id=? WHERE id=? AND status="approved"', [org?.id || 1, l.id]); const c = await one('SELECT status FROM rescue_lead WHERE id=?', [l.id]); if (c.status !== 'claimed') return toast('线索已被认领', 'err'); await notify(l.user_id, 'lead_claimed', l.id); toast('认领成功'); loadLeads(); }
@@ -279,7 +372,7 @@ function radar(d) {
   return `<svg class="radar" width="190" height="190" viewBox="0 0 190 190">${grid}${axes}<polygon points="${poly}" fill="rgba(47,158,110,.28)" stroke="#2F9E6E" stroke-width="2"/>${labs}</svg>`;
 }
 const orgName = a => (a.source_url || '').includes('cawabj') ? '首都爱护动物协会' : '西安爱心救助站';
-const acard = a => `<a class="acard reveal" href="#/animal/${a.id}"><span data-tip="${a.sponsor ? '已获助养承诺，仍可领养' : a.status === 'off' ? '机构暂不开放申请' : '可直接提交领养申请'}" class="ribbon ${a.status === 'off' ? 'off' : a.sponsor ? 'spon' : ''}">${a.status === 'off' ? '暂不开放' : a.sponsor ? '已助养' : '待领养'}</span>${favBtn(a.id)}<div class="ph">${a.photo ? `<img src="${ph(a.photo)}" alt="${esc(a.name)}">` : ''}</div><div class="bd"><h3>${esc(a.name)}<span class="sex">${esc(a.gender || '')}</span></h3><div class="meta">${esc(a.species)} · ${esc(a.breed)} · ${esc(a.age)} · ${esc(a.city)}</div><div class="tg">${tags(a).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join('')}<span class="tag lv-${esc(a.care_level)}">${esc(a.care_level)}难度</span></div><div class="cfoot2"><span>${esc(orgName(a))}</span><span class="more">查看详情 ${ic('arrow', 12)}</span></div></div></a>`;
+const acard = a => `<a class="acard reveal" href="#/animal/${a.id}"><span data-tip="${a.sponsor ? '已获助养承诺，仍可领养' : a.status === 'off' ? '机构暂不开放申请' : '可直接提交领养申请'}" class="ribbon ${a.status === 'off' ? 'off' : a.sponsor ? 'spon' : ''}">${a.status === 'off' ? '暂不开放' : a.sponsor ? '已助养' : '待领养'}</span>${favBtn(a.id)}<div class="ph">${a.photo ? `<img src="${ph(a.photo)}" alt="${esc(a.name)}">` : ''}</div><div class="bd"><h3>${esc(a.name)}<span class="sex">${esc(a.gender || '')}</span></h3><div class="meta">${esc(a.species)} · ${esc(a.breed)} · ${esc(a.age)} · ${esc(a.city)}</div><div class="tg">${tags(a).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join('')}<span class="tag lv-${esc(a.care_level)}">${esc(a.care_level)}难度</span></div><div class="cfoot2"><span>${esc(orgName(a))}</span><span class="cacts"><span class="cmpmin ${S.compare.includes(a.id) ? 'on' : ''}" data-cmp="${a.id}" role="button">${S.compare.includes(a.id) ? ic('check', 11) : '+'}对比</span><span class="more">详情 ${ic('arrow', 12)}</span></span></div></div></a>`;
 const scard = a => `<a class="scard reveal" href="#/article/${a.id}"><div class="cov" style="background-image:url('${ph(a.cover)}')"></div><div class="bd"><span class="tag">${esc(a.category)}</span><h3>${esc(a.title)}</h3><div class="read">约 ${a.read_min} 分钟阅读</div></div></a>`;
 const marquee = () => { const items = [`<b>${S.counts?.available ?? 0}</b> 只正在等家`, `每一次领养都是生命的重启`, `<b>7</b> 维加权智能匹配`, `领养代替购买 · 绝育代替扑杀`, `先审后发 · 全程可追溯`, `<b>${S.counts?.articles ?? 0}</b> 篇科普指南`, `理性领养 · 负责到底`]; const half = items.map(t => `<span>${t}</span>`).join(''); return `<div class="marquee"><div class="track">${half}${half}</div></div>`; };
 const steps = () => `<div class="steps">${[['浏览匹配', '筛选+七维推荐'], ['提交申请', '档案快照留存'], ['初审面谈', '机构双向了解'], ['家访签约', '动物置已预订'], ['交接领养', '状态置已领养'], ['回访归档', '长期责任跟踪']].map((s, i) => `<div class="step reveal"><div class="n">0${i + 1}</div><b>${s[0]}</b><span>${s[1]}</span></div>`).join('')}</div>`;
@@ -290,6 +383,7 @@ function shell() {
   <nav class="menu">${nav().map(([k, t]) => `<a href="#/${k}" class="${S.route === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
   <button class="sbtn" data-cmd>${ic('search', 14)}<span>搜索</span><span class="ck2">⌘K</span></button>
   ${S.uid ? `<div class="ports">${[['citizen', '市民门户'], ['org', '机构工作台'], ['admin', '管理后台']].map(([r, t]) => { const ok = portOk(r); return `<button data-port="${r}" class="${vr() === r ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : `<img src="${EMO('lock')}" width="12" height="12" alt="">`}${t}</button>`; }).join('')}</div>` : ''}
+  ${S.uid ? `<div class="nbox"><button class="nbell ${S.nopen ? 'on' : ''}" data-bell aria-label="通知">${ic('bell', 17)}${S.unread ? `<i>${S.unread > 99 ? '99+' : S.unread}</i>` : ''}</button>${S.nopen ? `<div class="nmenu"><div class="nhead"><b>消息通知</b><button id="nReadAll" ${S.unread ? '' : 'disabled'}>全部已读</button></div><div class="nlist">${S.notifs.map(n => { const m = NOTIF_META[n.event] || ['状态更新', '点击查看详情', '#/myapps']; return `<button class="nitem2 ${n.read ? '' : 'unread'}" data-nid="${n.id}"><span class="ndot"></span><span><b>${esc(m[0])}</b><p>${esc(m[1])}</p><em>业务编号 #${n.biz_id || '—'}</em></span></button>`; }).join('') || '<div class="nempty">还没有通知，申请进度会在这里提醒</div>'}</div></div>` : ''}</div>` : ''}
   <div class="whobox">${S.uid ? `<button class="who" data-who aria-label="账号菜单"><span class="avatar">${faceSVG(S.avatar, 30)}</span><span class="nick">${esc(S.nickname)}<em>${ROLE_NAME[vr()] || '市民'}</em></span></button>${S.amenu ? `<div class="amenu"><div class="acur">${faceSVG(S.avatar, 26)}<span>${esc(S.nickname)}<em>${ROLE_NAME[S.role] || '市民'}</em></span></div>${S.accounts.filter(a => a.user_id !== S.uid).map(a => `<button class="accrow" data-acc="${esc(a.user_id)}">${faceSVG(a.avatar, 24)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}</em></span></button>`).join('')}<button class="accrow" data-newacc>${ic('paw', 16)}<span>登录 / 注册其他账号</span></button><button class="accrow out" data-logout>${ic('x', 16)}<span>退出登录</span></button></div>` : ''}` : `<button class="btn sm" data-login>${ic('paw', 14)} 登录 / 注册</button>`}</div></div></header>
   <main class="wrap" id="view"></main>
   <footer class="foot"><div class="fin"><div><h5><img class="foot-logo" src="assets/logo.png" width="24" height="24" alt="">归家 · 领养匹配平台</h5><p>让每一个等待的生命，都被温柔以待。</p><p>毕业设计 · 商业化演示版</p></div>
@@ -337,11 +431,35 @@ function vHome() {
   <div class="filmplayer"><video id="filmvideo" muted playsinline preload="metadata" controls src="assets/film.mp4" poster="${ph('animals/a05.jpg')}"></video><button class="playbig" data-play aria-label="播放影片"><i><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i></button></div>
   <div class="filmnote"><img src="${EMO('sparkles')}" width="18" height="18" alt=""><span data-filmcap>${FILM_CAPS[0]}</span><span class="fnhint">点击画面播放 · 右上切换影片</span></div></section>`;
 }
+const fSelect = (id, value, options) => `<select id="${id}">${options.map(([v, t]) => `<option value="${esc(v)}" ${String(value) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+function compareDock() {
+  const animals = S.compare.map(id => S.all.find(a => a.id === id)).filter(Boolean);
+  if (!animals.length) return '';
+  return `<div class="cmpdock"><div class="cmpitems">${animals.map(a => `<span class="cmpchip">${a.photo ? `<img src="${ph(a.photo)}" alt="">` : PAW}<b>${esc(a.name)}</b><i data-cmp-remove="${a.id}" role="button" aria-label="移除">${ic('x', 11)}</i></span>`).join('')}</div>
+  <button class="btn sm" id="cmpGo" ${animals.length < 2 ? 'disabled' : ''}>开始对比 ${animals.length}/3</button><button class="cmpclear" id="cmpClear">清空</button></div>`;
+}
 function vAnimals() {
-  return `<section class="sec"><div class="sechead"><div><span class="idx">ADOPT</span><h2>待领养动物</h2></div>
-  <div class="filters"><button class="favchip ${S.favOnly ? 'on' : ''}" id="fFav">${FAV_SVG}<span>收藏 ${getFavs().length}</span></button><select id="fSpecies"><option value="">全部物种</option><option ${S.filter.species === '猫' ? 'selected' : ''}>猫</option><option ${S.filter.species === '狗' ? 'selected' : ''}>狗</option></select>
-  <input id="fCity" placeholder="城市" value="${esc(S.filter.city)}"><input id="fQ" placeholder="搜索名字/品种" value="${esc(S.q)}"></div></div>
-  <div class="grid">${(S.favOnly ? S.all.filter(a => isFav(a.id)) : S.animals).map(acard).join('') || emptyState(S.favOnly ? '还没有收藏的动物' : '没有符合条件的动物', S.favOnly ? '在卡片右上角点爱心，把心动的它收藏起来' : '试试放宽筛选，或回首页看看本周之星')}</div></section>`;
+  const list = visibleAnimals();
+  const f = S.filter;
+  const filtering = activeFilterCount() > 0;
+  return `<section class="sec"><div class="phead"><span class="idx">ADOPT</span><h2>待领养动物</h2><p>按健康状态、照护难度与居住条件筛选；勾选 2–3 只进行横向对比。</p></div>
+  <div class="filterpanel">
+    <div class="filters">
+      <button class="favchip ${S.favOnly ? 'on' : ''}" id="fFav">${FAV_SVG}<span>收藏 ${getFavs().length}</span></button>
+      ${fSelect('fSpecies', f.species, [['', '全部物种'], ['猫', '猫'], ['狗', '狗']])}
+      ${fSelect('fGender', f.gender, [['', '性别不限'], ['公', '公'], ['母', '母']])}
+      ${fSelect('fCare', f.care, [['', '照护难度不限'], ['低', '低难度'], ['中', '中难度'], ['高', '高难度']])}
+      ${fSelect('fNeutered', f.neutered, [['', '绝育不限'], ['1', '已绝育'], ['0', '待绝育']])}
+      ${fSelect('fVaccinated', f.vaccinated, [['', '免疫不限'], ['1', '已免疫'], ['0', '待免疫']])}
+      ${fSelect('fSize', f.size, [['', '体型不限'], ['小型', '小型'], ['中型', '中型'], ['中大型', '中大型']])}
+      ${fSelect('fWindow', f.window, [['', '封窗要求不限'], ['need', '建议封窗'], ['free', '无强制封窗']])}
+      <input id="fCity" placeholder="城市" value="${esc(f.city)}"><input id="fQ" placeholder="搜索名字/品种" value="${esc(S.q)}">
+      ${filtering ? '<button class="filterreset" id="fReset">清空筛选</button>' : ''}
+    </div>
+    <div class="filtermeta"><span>共 <b>${list.length}</b> 只${S.favOnly ? '收藏' : '可领养'}动物</span><span>体型为品种/描述估算，健康字段来自救助档案</span></div>
+  </div>
+  <div class="grid">${list.map(acard).join('') || emptyState(S.favOnly ? '还没有收藏的动物' : filtering ? '没有符合全部条件的动物' : '暂无可领养动物', S.favOnly ? '在卡片右上角点爱心，把心动的它收藏起来' : filtering ? '试试减少几个筛选条件，或清空筛选查看全部' : '新的救助档案审核通过后会出现在这里')}</div>
+  ${compareDock()}</section>`;
 }
 function vDetail() {
   const a = S.detail; if (!a) return '<div class="empty">加载中…</div>';
@@ -509,7 +627,23 @@ function bind() {
   on('#fSpecies', 'change', e => { S.filter.species = e.target.value; loadAnimals().then(render); });
   on('#fCity', 'change', e => { S.filter.city = e.target.value; loadAnimals().then(render); });
   on('#fQ', 'change', e => { S.q = e.target.value; loadAnimals().then(render); });
+  const facetMap = { fGender: 'gender', fCare: 'care', fNeutered: 'neutered', fVaccinated: 'vaccinated', fSize: 'size', fWindow: 'window' };
+  Object.keys(facetMap).forEach(id => on('#' + id, 'change', e => { S.filter[facetMap[id]] = e.target.value; render(); }));
+  on('#fReset', 'click', () => { S.filter = { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }; S.q = ''; S.favOnly = false; loadAnimals().then(render); });
   on('#fFav', 'click', () => { S.favOnly = !S.favOnly; render(); });
+  on('[data-cmp]', 'click', e => {
+    e.preventDefault(); e.stopPropagation();
+    const changed = toggleCompare(+e.currentTarget.dataset.cmp);
+    if (changed === null) return;
+    toast(changed ? '已加入对比栏' : '已移出对比');
+    render();
+  });
+  on('[data-cmp-remove]', 'click', e => { setCompare(getCompare().filter(id => id !== +e.currentTarget.dataset.cmpRemove)); render(); });
+  on('#cmpClear', 'click', () => { setCompare([]); render(); });
+  on('#cmpGo', 'click', openCompare);
+  on('[data-bell]', 'click', e => { e.stopPropagation(); S.nopen = !S.nopen; S.amenu = false; render(); });
+  on('#nReadAll', 'click', readAllNotifs);
+  on('[data-nid]', 'click', e => { const n = S.notifs.find(x => x.id === +e.currentTarget.dataset.nid); if (n) readNotif(n); });
   on('[data-fav]', 'click', e => {
     e.preventDefault(); e.stopPropagation();
     const id = +e.currentTarget.dataset.fav; const added = toggleFav(id);
@@ -529,7 +663,7 @@ function bind() {
   on('#fillExample', 'click', async () => { if (needLogin()) return; const f = EXAMPLE.profile; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); loadMatch().then(render); });
   on('#saveProfile', 'click', () => saveProfile({ city: val('pCity'), housing_type: val('pHousing'), sealed_window: ck('pSealed'), landlord_ok: ck('pLandlord'), hours_per_day: +val('pHours'), monthly_budget: +val('pBudget'), exp_years: +val('pExp'), family_agree: ck('pAgree'), no_allergy: ck('pAllergy'), has_infant: ck('pInfant'), cross_city_ok: 0, preferred_species: val('pSpecies'), pref_tags: val('pTags').split(',').map(x => x.trim()).filter(Boolean) }));
   on('#newLead', 'click', () => { if (needLogin()) return; openLeadDialog(); });
-  on('[data-who]', 'click', () => { S.amenu = !S.amenu; render(); });
+  on('[data-who]', 'click', () => { S.amenu = !S.amenu; S.nopen = false; render(); });
   on('[data-login]', 'click', () => openLogin());
   on('[data-newacc]', 'click', () => { S.amenu = false; openLogin(); });
   on('[data-logout]', 'click', doLogout);
@@ -541,6 +675,8 @@ function bind() {
 }
 async function go(r) {
   S.route = r;
+  S.nopen = false;
+  if (S.uid) await loadNotifs();
   if (r === 'home') { await loadCounts(); await loadAnimals(); await loadArticles(); }
   if (r === 'animals') await loadAnimals();
   if (r === 'match') { if (!S.all.length) await loadAnimals(); await loadMatch(); }
@@ -656,7 +792,7 @@ export async function mount(el) {
   const resp = await fetch('./_tiana/session', { credentials: 'same-origin', cache: 'no-store' });
   if (!resp.ok) { el.innerHTML = '<div class="boot">请重新登录 Tiana 后刷新。</div>'; return; }
   session = await resp.json();
-  await initDb(); await loadAccount();
+  await initDb(); await loadAccount(); if (S.uid) await loadNotifs();
   window.addEventListener('hashchange', parseHash);
   window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); }); const y = scrollY; const top = document.querySelector('.top'); if (top) { if (y > lastY && y > 300) top.classList.add('hide'); else top.classList.remove('hide'); } lastY = y; if (window.__filmScrub) window.__filmScrub(); document.querySelectorAll('.sechead h2,.phead h1').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) scramble(el); }); }, { passive: true });
   parseHash();
