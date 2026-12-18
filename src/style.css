@@ -166,7 +166,7 @@ tbody tr{transition:.15s}tbody tr:hover{background:var(--paper2)}
 .back{color:var(--sub);text-decoration:none;display:inline-block;margin-bottom:16px}
 .detail{display:grid;grid-template-columns:.9fr 1.1fr;gap:34px;align-items:start}
 .dph{position:static;border-radius:26px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
-.dph img{width:100%;display:block;aspect-ratio:1;object-fit:cover}
+.dph img{width:100%;height:auto;display:block;background:var(--paper2)}
 .dbody h2{font-size:38px;margin:0 0 6px}
 .badges{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .badge{font-size:12px;padding:5px 13px;border-radius:999px;background:var(--paper2);color:var(--ink2)}
@@ -430,7 +430,7 @@ label.ck{flex-direction:row;align-items:center;gap:10px}
 .acard .ph img{object-fit:contain}
 .acard:hover .ph img{transform:scale(1.03)}
 .acard .ph::after{content:none}
-.dph img{object-fit:contain;background:var(--paper2)}
+.dph img{background:var(--paper2)}
 .feature .fph{background-position:center 30%}
 .scard .cov,.article .cov{background-position:center 30%}
 @media (min-width:821px) and (max-width:1024px){.menu{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.menu a{flex:0 0 auto;white-space:nowrap}}
