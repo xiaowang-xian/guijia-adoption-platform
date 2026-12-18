@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "dev": "vite",
     "build": "vite build",
+    "build:web": "vite build --config vite.web.config.js",
     "test": "node --test"
   },
   "dependencies": {

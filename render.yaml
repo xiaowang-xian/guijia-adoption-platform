@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: guijia-adoption
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ALLOW_DEV_LOGIN
+        value: "true"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: DATABASE_PATH
+        value: /data/adoption.db
+      - key: WEB_DIST_DIR
+        value: /app/web-dist
+      - key: AUTH_SECRET
+        generateValue: true

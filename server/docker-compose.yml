@@ -1,0 +1,18 @@
+services:
+  adoption-api:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      PROJECT_ROOT: /app/project
+      DATABASE_PATH: /data/adoption.db
+      ALLOW_DEV_LOGIN: "true"
+      AUTH_SECRET: change-this-secret-before-public-deployment
+      CORS_ORIGINS: "*"
+    volumes:
+      - adoption-data:/data
+
+volumes:
+  adoption-data:

@@ -6,3 +6,7 @@ ALTER TABLE animal ADD COLUMN vaccinated INTEGER DEFAULT 0;
 ALTER TABLE article ADD COLUMN cover TEXT DEFAULT '';
 ALTER TABLE article ADD COLUMN read_min INTEGER DEFAULT 5;
 ALTER TABLE article ADD COLUMN body TEXT DEFAULT '';
+ALTER TABLE app_user ADD COLUMN avatar INTEGER DEFAULT 0;
+ALTER TABLE adoption_application ADD COLUMN profile_snapshot TEXT;
+ALTER TABLE adoption_application ADD COLUMN reject_reason TEXT;
+ALTER TABLE animal ADD COLUMN size TEXT;

@@ -4,6 +4,7 @@ import CSS from './style.css?inline';
 
 /* ---------- 匹配引擎：纯函数模块，见 src/matching.js ---------- */
 import { matchOne, EXAMPLE, GRADE_NAME } from './matching.js';
+import { api, API_MODE, assetUrl, setToken, clearToken } from './api.js';
 
 /* ---------- 运行时 / DB ---------- */
 let conn = null, session = null, execute = null;
@@ -29,6 +30,10 @@ async function cached(key, loader, ttl = 15000) {
   }
 }
 async function initDb() {
+  if (API_MODE) {
+    execute = null;
+    return;
+  }
   const auth = window.tiana.auth;
   if (typeof auth?.getAccessToken !== 'function') throw new Error('auth runtime not ready');
   conn = await window.tiana.connection();
@@ -158,7 +163,7 @@ function removeSavedSearch(id) { setSavedSearches(getSavedSearches().filter(x =>
 const STATUS_NAME = { submitted: '已提交', first_passed: '初审通过', interview: '面谈', home_check: '家访', signing: '签约', adopted: '已领养', followup: '回访', archived: '归档', rejected: '已驳回', withdrawn: '已撤回', pending: '待审核', approved: '已通过', claimed: '已认领', processing: '处理中', resolved: '已解决', closed: '已关闭', available: '待领养', reserved: '已预订', off: '暂不开放' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tags = a => { try { return JSON.parse(a.tags || '[]'); } catch { return []; } };
-const ph = p => p ? 'assets/' + p : '';
+const ph = p => !p ? '' : (API_MODE ? assetUrl(p) : (/^(https?:|data:|blob:|\/)/.test(p) ? p : 'assets/' + p));
 let toastBox = null;
 const EMO = p => 'assets/emoji/' + p + '.svg';
 const PAW = '<img class="paw" src="' + EMO('paw-prints') + '" alt="">';
@@ -275,6 +280,7 @@ addEventListener('keydown', e => {
 /* ---------- 加载 ---------- */
 async function loadCounts() {
   S.counts = await cached('counts', async () => {
+    if (API_MODE) return api.get('/public/overview');
     const row = await one(`SELECT
       (SELECT COUNT(*) FROM animal) AS animals,
       (SELECT COUNT(*) FROM animal WHERE status="available") AS available,
@@ -301,21 +307,44 @@ function matchBaseAnimal(a) {
   return true;
 }
 function deriveAnimalList() { S.animals = (S.all || []).filter(matchBaseAnimal); }
+function normalizeAnimal(a) {
+  if (!a) return a;
+  return { ...a, tags: typeof a.tags === 'string' ? a.tags : JSON.stringify(a.tags || []) };
+}
 async function loadAnimals() {
-  S.all = await cached('animals', () => execute('SELECT * FROM animal ORDER BY id'), 15000);
+  S.all = await cached('animals', async () => {
+    if (API_MODE) {
+      const rows = await api.get('/animals', { status: 'all' });
+      return rows.map(normalizeAnimal);
+    }
+    return execute('SELECT * FROM animal ORDER BY id');
+  }, 15000);
   deriveAnimalList();
 }
 async function loadProfile() {
   S.profileLoaded = false;
-  S.profile = uid() ? await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid()]) : null;
+  if (!uid()) S.profile = null;
+  else if (API_MODE) S.profile = await api.get('/profile');
+  else S.profile = await one('SELECT * FROM adopter_profile WHERE user_id=?', [uid()]);
   S.profileLoaded = true;
 }
 async function loadOrganizations() {
-  return cached('organizations', () => execute('SELECT * FROM organization'), 30000);
+  return cached('organizations', async () => {
+    if (API_MODE) return api.get('/organizations');
+    return execute('SELECT * FROM organization');
+  }, 30000);
 }
 async function loadMatch() {
   await loadProfile();
   if (!S.profile) { S.match = { cold: true, items: [] }; return; }
+  if (API_MODE) {
+    const result = await api.get('/match');
+    S.match = {
+      cold: result.cold,
+      items: (result.items || []).map(item => ({ ...item, animal: normalizeAnimal(item.animal) })),
+    };
+    return;
+  }
   if (!S.all.length) await loadAnimals();
   const p = { ...S.profile, pref_tags: JSON.parse(S.profile.pref_tags || '[]') };['sealed_window', 'landlord_ok', 'family_agree', 'no_allergy', 'has_infant', 'cross_city_ok'].forEach(k => p[k] = !!p[k]);
   const [orgs, activeApplications] = await Promise.all([
@@ -334,10 +363,29 @@ async function loadMatch() {
   }
   items.sort((x, y) => y.total - x.total); S.match = { cold: false, items };
 }
-async function loadMyApps() { S.myapps = uid() ? await execute('SELECT * FROM adoption_application WHERE user_id=? ORDER BY id DESC', [uid()]) : []; }
-async function loadLeads() { S.leads = await cached('leads', () => execute('SELECT * FROM rescue_lead WHERE status IN ("approved","claimed","processing","resolved") ORDER BY CASE urgency WHEN "危急" THEN 0 WHEN "紧急" THEN 1 ELSE 2 END, id DESC'), 10000); }
-async function loadArticles() { S.articles = await cached('articles', () => execute('SELECT * FROM article WHERE status="published" ORDER BY top DESC, id'), 30000); }
+async function loadMyApps() {
+  if (!uid()) { S.myapps = []; return; }
+  S.myapps = API_MODE
+    ? await api.get('/applications/mine')
+    : await execute('SELECT * FROM adoption_application WHERE user_id=? ORDER BY id DESC', [uid()]);
+}
+async function loadLeads() {
+  S.leads = await cached('leads', async () => {
+    if (API_MODE) return api.get('/leads');
+    return execute('SELECT * FROM rescue_lead WHERE status IN ("approved","claimed","processing","resolved") ORDER BY CASE urgency WHEN "危急" THEN 0 WHEN "紧急" THEN 1 ELSE 2 END, id DESC');
+  }, 10000);
+}
+async function loadArticles() {
+  S.articles = await cached('articles', async () => {
+    if (API_MODE) return api.get('/articles');
+    return execute('SELECT * FROM article WHERE status="published" ORDER BY top DESC, id');
+  }, 30000);
+}
 async function loadOrgApps() {
+  if (API_MODE) {
+    S.orgapps = await api.get('/applications');
+    return;
+  }
   if (!S.all.length) await loadAnimals();
   const [apps, users, profiles] = await Promise.all([
     execute('SELECT * FROM adoption_application ORDER BY id DESC'),
@@ -354,8 +402,22 @@ async function loadOrgApps() {
   }
   S.orgapps = apps;
 }
-async function loadReviews() { S.reviews = await execute('SELECT * FROM review_record WHERE status="pending" ORDER BY id'); }
+async function loadReviews() {
+  S.reviews = API_MODE
+    ? await api.get('/reviews')
+    : await execute('SELECT * FROM review_record WHERE status="pending" ORDER BY id');
+}
 async function loadStats() {
+  if (API_MODE) {
+    const stats = await api.get('/stats/overview');
+    S.counts = { ...S.counts, ...stats };
+    S.stats = {
+      byStatus: stats.byStatus,
+      bySpecies: stats.bySpecies,
+      byCare: stats.byCare,
+    };
+    return;
+  }
   await loadCounts();
   const [byStatus, bySpecies, byCare] = await Promise.all([
     execute('SELECT status, COUNT(*) c FROM adoption_application GROUP BY status'),
@@ -372,12 +434,42 @@ const setAccounts = a => localStorage.setItem(ACC_KEY, JSON.stringify(a));
 const uid = () => S.uid;
 const FACE_FILES = ['cat-face', 'dog-face', 'rabbit-face', 'bear-face'];
 const faceSVG = (i, s = 30) => `<img src="${EMO(FACE_FILES[(+i || 0) % 4])}" width="${s}" height="${s}" alt="">`;
+async function apiDevLogin(id, meta = {}) {
+  const data = await api.post('/auth/dev-token', {
+    user_id: id,
+    nickname: meta.nickname,
+    role: meta.role === 'org' || meta.role === 'admin' ? meta.role : 'citizen',
+    avatar: Number(meta.avatar || 0),
+  });
+  setToken(data.access_token);
+  return data.user;
+}
+function applyCurrentUser(u) {
+  S.uid = u.user_id;
+  S.role = u.role;
+  S.nickname = u.nickname;
+  S.avatar = u.avatar || 0;
+}
 async function loadAccount() {
   S.accounts = getAccounts();
   S.notifs = []; S.unread = 0; S.myapps = []; S.profile = null; S.profileLoaded = false;
   S.orgapps = []; S.reviews = []; S.match = null; S.routeLoaded = {};
   const cur = localStorage.getItem(CUR_KEY);
-  if (cur) { const u = await one('SELECT * FROM app_user WHERE user_id=?', [cur]); if (u) { S.uid = u.user_id; S.role = u.role; S.nickname = u.nickname; S.avatar = u.avatar || 0; return; } }
+  if (cur) {
+    try {
+      if (API_MODE) {
+        const local = S.accounts.find(a => a.user_id === cur) || {};
+        const u = await apiDevLogin(cur, local);
+        applyCurrentUser(u);
+        return;
+      }
+      const u = await one('SELECT * FROM app_user WHERE user_id=?', [cur]);
+      if (u) { applyCurrentUser(u); return; }
+    } catch (err) {
+      clearToken();
+      localStorage.removeItem(CUR_KEY);
+    }
+  }
   S.uid = null; S.avatar = 0;
   S.role = localStorage.getItem(GUEST_KEY) === '1' ? 'guest' : 'none';
   S.nickname = S.role === 'guest' ? '访客' : '';
@@ -385,7 +477,19 @@ async function loadAccount() {
 function needLogin() { if (S.uid) return false; openLogin(); toast('请先登录或注册', 'err'); return true; }
 async function doLogin(id) {
   localStorage.setItem(CUR_KEY, id); localStorage.removeItem(GUEST_KEY);
-  S.amenu = false; S.viewRole = null; await loadAccount(); closeDlg(); toast('欢迎回来，' + S.nickname); go(S.route);
+  S.amenu = false; S.viewRole = null;
+  if (API_MODE) {
+    try {
+      const meta = getAccounts().find(a => a.user_id === id) || {};
+      applyCurrentUser(await apiDevLogin(id, meta));
+    } catch (err) {
+      toast(err.message || '登录失败', 'err');
+      return;
+    }
+  } else {
+    await loadAccount();
+  }
+  closeDlg(); toast('欢迎回来，' + S.nickname); go(S.route);
 }
 const portOkFor = (role, r) => r === 'citizen' ? true : r === 'org' ? ['org', 'admin'].includes(role) : role === 'admin';
 const portOk = r => portOkFor(S.role, r);
@@ -401,6 +505,7 @@ function openPortDialog(r) {
 }
 async function doLogout() {
   localStorage.removeItem(CUR_KEY); localStorage.removeItem(GUEST_KEY);
+  if (API_MODE) clearToken();
   S.amenu = false; await loadAccount(); render(); openLogin(); toast('已退出登录');
 }
 async function importOwner() {
@@ -412,8 +517,14 @@ async function importOwner() {
   await doLogin(id); confetti();
 }
 function openLogin(tab = 'login') {
-  const accs = getAccounts();
-  const list = accs.length ? accs.map(a => `<button class="accrow big" data-lacc="${esc(a.user_id)}">${faceSVG(a.avatar, 26)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}</em></span></button>`).join('') : '<div class="lhint">本机暂无已保存账号，注册一个开始吧。</div>';
+  const savedAccs = getAccounts();
+  const demoAccs = API_MODE ? [
+    { user_id: 'demo-citizen', nickname: '演示市民', role: 'citizen', avatar: 0 },
+    { user_id: 'demo-org', nickname: '演示救助站', role: 'org', avatar: 1 },
+    { user_id: 'demo-admin', nickname: '演示管理员', role: 'admin', avatar: 2 },
+  ].filter(demo => !savedAccs.some(a => a.user_id === demo.user_id)) : [];
+  const accs = [...savedAccs, ...demoAccs];
+  const list = accs.length ? accs.map(a => `<button class="accrow big" data-lacc="${esc(a.user_id)}">${faceSVG(a.avatar, 26)}<span>${esc(a.nickname)}<em>${ROLE_NAME[a.role] || '市民'}${String(a.user_id).startsWith('demo-') ? ' · 本地演示' : ''}</em></span></button>`).join('') : '<div class="lhint">本机暂无已保存账号，注册一个开始吧。</div>';
   const reg = `<label>昵称<input id="rNick" maxlength="12" placeholder="2-12 个字符"></label>
    <label>身份<select id="rRole"><option value="citizen">市民（领养 / 上报）</option><option value="org">机构（发布动物，需审核）</option></select></label>
    <div id="rOrgBox" style="display:none"><label>机构名称<input id="rOrgName" placeholder="如：西安爱心救助站"></label><label>城市<input id="rOrgCity" value="西安"></label></div>
@@ -439,11 +550,35 @@ function openLogin(tab = 'login') {
   o.querySelectorAll('[data-face]').forEach(b => b.onclick = () => { face = +b.dataset.face; o.querySelectorAll('.facepick').forEach(x => x.classList.toggle('on', x === b)); });
   const rg = o.querySelector('#lReg'); if (rg) rg.onclick = async () => {
     const nick = val('rNick').trim(); if (nick.length < 2) return toast('昵称至少 2 个字符', 'err');
-    const role = rs.value; const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    await execute('INSERT INTO app_user(user_id,role,nickname,avatar) VALUES(?,?,?,?)', [id, 'citizen', nick, face]);
-    if (role === 'org') { const on = val('rOrgName').trim() || nick + '的救助站'; await execute('INSERT INTO organization(user_id,name,city,status) VALUES(?,?,?,?)', [id, on, val('rOrgCity') || '西安', 'pending']); const oid = (await one('SELECT MAX(id) m FROM organization')).m; await enqueue('org', oid); }
-    const accs2 = getAccounts(); accs2.unshift({ user_id: id, nickname: nick, role: 'citizen', avatar: face, orgPending: role === 'org' }); setAccounts(accs2);
-    await doLogin(id); confetti(); toast(role === 'org' ? '注册成功，机构资质待审核' : '注册成功，欢迎加入');
+    const role = rs.value;
+    try {
+      let id;
+      if (API_MODE) {
+        const result = await api.post('/auth/register', {
+          nickname: nick,
+          role,
+          org_name: val('rOrgName').trim(),
+          org_city: val('rOrgCity') || '西安',
+          avatar: face,
+        });
+        id = result.user.user_id;
+        setToken(result.access_token);
+        applyCurrentUser(result.user);
+      } else {
+        id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await execute('INSERT INTO app_user(user_id,role,nickname,avatar) VALUES(?,?,?,?)', [id, 'citizen', nick, face]);
+        if (role === 'org') { const on = val('rOrgName').trim() || nick + '的救助站'; await execute('INSERT INTO organization(user_id,name,city,status) VALUES(?,?,?,?)', [id, on, val('rOrgCity') || '西安', 'pending']); const oid = (await one('SELECT MAX(id) m FROM organization')).m; await enqueue('org', oid); }
+      }
+      const accs2 = getAccounts().filter(a => a.user_id !== id);
+      accs2.unshift({ user_id: id, nickname: nick, role: 'citizen', avatar: face, orgPending: role === 'org' });
+      setAccounts(accs2);
+      localStorage.setItem(CUR_KEY, id); localStorage.removeItem(GUEST_KEY);
+      S.amenu = false; S.viewRole = null;
+      closeDlg(); confetti(); go(S.route);
+      toast(role === 'org' ? '注册成功，机构资质待审核' : '注册成功，欢迎加入');
+    } catch (err) {
+      toast(err.message || '注册失败', 'err');
+    }
   };
   return o;
 }
@@ -461,11 +596,18 @@ const NOTIF_META = {
 };
 async function loadNotifs() {
   if (!uid()) { S.notifs = []; S.unread = 0; return; }
-  S.notifs = await cached(`notifs:${uid()}`, () => execute('SELECT * FROM notification WHERE user_id=? ORDER BY id DESC LIMIT 20', [uid()]), 5000);
+  S.notifs = await cached(`notifs:${uid()}`, async () => {
+    if (API_MODE) return api.get('/notifications');
+    return execute('SELECT * FROM notification WHERE user_id=? ORDER BY id DESC LIMIT 20', [uid()]);
+  }, 5000);
   S.unread = S.notifs.filter(n => !n.read).length;
 }
 async function readNotif(n) {
-  if (!n.read) { await execute('UPDATE notification SET read=1 WHERE id=?', [n.id]); n.read = 1; S.unread = Math.max(0, S.unread - 1); }
+  if (!n.read) {
+    if (API_MODE) await api.post(`/notifications/${n.id}/read`);
+    else await execute('UPDATE notification SET read=1 WHERE id=?', [n.id]);
+    n.read = 1; S.unread = Math.max(0, S.unread - 1);
+  }
   S.nopen = false;
   const href = NOTIF_META[n.event]?.[2];
   if (href) {
@@ -475,45 +617,88 @@ async function readNotif(n) {
 }
 async function readAllNotifs() {
   if (!uid() || !S.unread) return;
-  await execute('UPDATE notification SET read=1 WHERE user_id=? AND read=0', [uid()]);
+  if (API_MODE) await api.post('/notifications/read-all');
+  else await execute('UPDATE notification SET read=1 WHERE user_id=? AND read=0', [uid()]);
   S.notifs.forEach(n => { n.read = 1; }); S.unread = 0; render(); toast('全部通知已读');
 }
 
 /* ---------- 动作 ---------- */
-async function saveProfile(f) { if (needLogin()) return; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); toast('档案已保存'); go('match'); }
-async function apply(a, reason = '希望领养') { if (needLogin()) return; const u = uid(); const an = await one('SELECT * FROM animal WHERE id=?', [a.id]); if (!an || an.status !== 'available') return toast('该动物不可申请', 'err'); if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [u, a.id])) return toast('存在在途申请', 'err'); const profile = await one('SELECT * FROM adopter_profile WHERE user_id=?', [u]); if (!profile) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请'); const snapshot = JSON.stringify({ ...profile, pref_tags: (() => { try { return JSON.parse(profile.pref_tags || '[]'); } catch { return []; } })() }); await execute('INSERT INTO adoption_application(user_id,animal_id,reason,profile_snapshot) VALUES(?,?,?,?)', [u, a.id, reason || '希望领养', snapshot]); const aid = (await one('SELECT MAX(id) m FROM adoption_application WHERE user_id=?', [u])).m; await notify(u, 'application_submitted', aid); toast('申请已提交', 'ok', '机构将在初审后与你联系'); confetti(); go('myapps'); }
+async function saveProfile(f) {
+  if (needLogin()) return;
+  try {
+    if (API_MODE) await api.put('/profile', f);
+    else await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]);
+    toast('档案已保存'); go('match');
+  } catch (err) { toast(err.message || '档案保存失败', 'err'); }
+}
+async function apply(a, reason = '希望领养') {
+  if (needLogin()) return;
+  try {
+    if (API_MODE) {
+      await api.post('/applications', { animal_id: a.id, reason: reason || '希望领养' });
+    } else {
+      const u = uid();
+      const an = await one('SELECT * FROM animal WHERE id=?', [a.id]);
+      if (!an || an.status !== 'available') return toast('该动物不可申请', 'err');
+      if (await one('SELECT id FROM adoption_application WHERE user_id=? AND animal_id=? AND status NOT IN ("rejected","withdrawn","archived")', [u, a.id])) return toast('存在在途申请', 'err');
+      const profile = await one('SELECT * FROM adopter_profile WHERE user_id=?', [u]);
+      if (!profile) return toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请');
+      const snapshot = JSON.stringify({ ...profile, pref_tags: (() => { try { return JSON.parse(profile.pref_tags || '[]'); } catch { return []; } })() });
+      await execute('INSERT INTO adoption_application(user_id,animal_id,reason,profile_snapshot) VALUES(?,?,?,?)', [u, a.id, reason || '希望领养', snapshot]);
+      const aid = (await one('SELECT MAX(id) m FROM adoption_application WHERE user_id=?', [u])).m;
+      await notify(u, 'application_submitted', aid);
+    }
+    toast('申请已提交', 'ok', '机构将在初审后与你联系'); confetti(); go('myapps');
+  } catch (err) {
+    if (err.status === 400 && /档案/.test(err.message)) toast('请先完善领养人档案', 'err', '前往「我的档案」填写后再申请');
+    else toast(err.message || '申请提交失败', 'err');
+  }
+}
 async function trans(ap, act, reason = '') {
   if (!ap) return;
-  if (act === 'reject') {
-    if (!reason.trim()) return toast('驳回必须填写原因', 'err');
-    await execute('UPDATE adoption_application SET status="rejected",reject_reason=? WHERE id=?', [reason.trim(), ap.id]);
-    await execute('UPDATE animal SET status="available" WHERE id=?', [ap.animal_id]);
-    await notify(ap.user_id, 'application_rejected', ap.id);
-    toast('已驳回并通知申请人');
-  } else {
-    const n = FLOW[ap.status];
-    if (!n) return toast('当前状态不可流转', 'err');
-    await execute('UPDATE adoption_application SET status=? WHERE id=?', [n, ap.id]);
-    if (n === 'signing') await execute('UPDATE animal SET status="reserved" WHERE id=?', [ap.animal_id]);
-    if (n === 'adopted') await execute('UPDATE animal SET status="adopted" WHERE id=?', [ap.animal_id]);
-    await notify(ap.user_id, 'application_' + n, ap.id);
-    toast('已推进到 ' + STATUS_NAME[n]);
-  }
-  await loadOrgApps();
-  if (S.route === 'orgapps') render();
+  try {
+    if (API_MODE) {
+      await api.post(`/applications/${ap.id}/transition`, act === 'reject'
+        ? { action: 'reject', reason }
+        : { action: 'approve' });
+    } else if (act === 'reject') {
+      if (!reason.trim()) return toast('驳回必须填写原因', 'err');
+      await execute('UPDATE adoption_application SET status="rejected",reject_reason=? WHERE id=?', [reason.trim(), ap.id]);
+      await execute('UPDATE animal SET status="available" WHERE id=?', [ap.animal_id]);
+      await notify(ap.user_id, 'application_rejected', ap.id);
+    } else {
+      const n = FLOW[ap.status];
+      if (!n) return toast('当前状态不可流转', 'err');
+      await execute('UPDATE adoption_application SET status=? WHERE id=?', [n, ap.id]);
+      if (n === 'signing') await execute('UPDATE animal SET status="reserved" WHERE id=?', [ap.animal_id]);
+      if (n === 'adopted') await execute('UPDATE animal SET status="adopted" WHERE id=?', [ap.animal_id]);
+      await notify(ap.user_id, 'application_' + n, ap.id);
+    }
+    toast(act === 'reject' ? '已驳回并通知申请人' : '申请状态已更新');
+    await loadOrgApps();
+    if (S.route === 'orgapps') render();
+  } catch (err) { toast(err.message || '状态更新失败', 'err'); }
 }
 async function withdrawApp(id) {
-  await execute('UPDATE adoption_application SET status="withdrawn" WHERE id=? AND user_id=? AND status IN ("submitted","first_passed","interview","home_check")', [id, uid()]);
-  toast('申请已撤回');
-  await loadMyApps(); render();
+  try {
+    if (API_MODE) await api.post(`/applications/${id}/withdraw`);
+    else await execute('UPDATE adoption_application SET status="withdrawn" WHERE id=? AND user_id=? AND status IN ("submitted","first_passed","interview","home_check")', [id, uid()]);
+    toast('申请已撤回');
+    await loadMyApps(); render();
+  } catch (err) { toast(err.message || '撤回失败', 'err'); }
 }
 async function resubmitApp(id) {
   const ap = S.myapps.find(x => x.id === id);
   if (!ap || (ap.resubmit_count || 0) >= 3) return toast('重提次数已达上限', 'err');
-  await execute('UPDATE adoption_application SET status="submitted",reject_reason="",resubmit_count=resubmit_count+1 WHERE id=? AND user_id=? AND status IN ("rejected","withdrawn")', [id, uid()]);
-  await notify(uid(), 'application_submitted', id);
-  toast('已重新提交，等待机构初审');
-  await loadMyApps(); render();
+  try {
+    if (API_MODE) await api.post(`/applications/${id}/resubmit`);
+    else {
+      await execute('UPDATE adoption_application SET status="submitted",reject_reason="",resubmit_count=resubmit_count+1 WHERE id=? AND user_id=? AND status IN ("rejected","withdrawn")', [id, uid()]);
+      await notify(uid(), 'application_submitted', id);
+    }
+    toast('已重新提交，等待机构初审');
+    await loadMyApps(); render();
+  } catch (err) { toast(err.message || '重新提交失败', 'err'); }
 }
 function openWithdrawDialog(ap) {
   openDlg(`<h3>撤回申请 #${ap.id}</h3><div class="dsub">撤回后机构将停止处理，之后可重新提交。</div><div class="drow"><button class="btn ghost" id="dCancel">再想想</button><button class="btn" id="dOk">确认撤回</button></div>`);
@@ -527,19 +712,64 @@ function openAppRejectDialog(ap) {
   $('dCancel').onclick = closeDlg;
   $('dOk').onclick = () => { const reason = val('dReason'); if (!reason.trim()) return toast('驳回必须填写原因', 'err'); closeDlg(); trans(ap, 'reject', reason); };
 }
-async function decide(r, pass, reason) { if (!pass && !reason) return toast('驳回必须填写原因', 'err'); await execute('UPDATE review_record SET status=?,reason=? WHERE id=?', [pass ? 'approved' : 'rejected', reason || '', r.id]); if (r.target_type === 'animal') await execute('UPDATE animal SET status=? WHERE id=?', [pass ? 'available' : 'off', r.target_id]); if (r.target_type === 'lead') await execute('UPDATE rescue_lead SET status=? WHERE id=?', [pass ? 'approved' : 'closed', r.target_id]); if (r.target_type === 'org') { await execute('UPDATE organization SET status=? WHERE id=?', [pass ? 'approved' : 'rejected', r.target_id]); if (pass) { const o = await one('SELECT * FROM organization WHERE id=?', [r.target_id]); await execute('UPDATE app_user SET role="org" WHERE user_id=?', [o.user_id]); } } toast(pass ? '审核通过' : '已驳回'); if (pass) confetti(); loadReviews(); }
-async function claim(l) { const org = (uid() && await one('SELECT * FROM organization WHERE user_id=? AND status="approved"', [uid()])) || await one('SELECT * FROM organization WHERE status="approved" LIMIT 1'); await execute('UPDATE rescue_lead SET status="claimed",org_id=? WHERE id=? AND status="approved"', [org?.id || 1, l.id]); const c = await one('SELECT status FROM rescue_lead WHERE id=?', [l.id]); if (c.status !== 'claimed') return toast('线索已被认领', 'err'); await notify(l.user_id, 'lead_claimed', l.id); toast('认领成功'); loadLeads(); }
-async function submitLead(f) { if (needLogin()) return; await execute('INSERT INTO rescue_lead(user_id,category,urgency,city,address,descr,status) VALUES(?,?,?,?,?,?,?)', [uid(), f.category, f.urgency, f.city, f.address, f.descr, 'pending']); const id = (await one('SELECT MAX(id) m FROM rescue_lead')).m; await enqueue('lead', id); toast('线索已提交，待审核'); go('leads'); }
+async function decide(r, pass, reason) {
+  if (!pass && !reason) return toast('驳回必须填写原因', 'err');
+  try {
+    if (API_MODE) {
+      await api.post(`/reviews/${r.id}/decision`, { approved: pass, reason: reason || '' });
+    } else {
+      await execute('UPDATE review_record SET status=?,reason=? WHERE id=?', [pass ? 'approved' : 'rejected', reason || '', r.id]);
+      if (r.target_type === 'animal') await execute('UPDATE animal SET status=? WHERE id=?', [pass ? 'available' : 'off', r.target_id]);
+      if (r.target_type === 'lead') await execute('UPDATE rescue_lead SET status=? WHERE id=?', [pass ? 'approved' : 'closed', r.target_id]);
+      if (r.target_type === 'org') {
+        await execute('UPDATE organization SET status=? WHERE id=?', [pass ? 'approved' : 'rejected', r.target_id]);
+        if (pass) { const o = await one('SELECT * FROM organization WHERE id=?', [r.target_id]); await execute('UPDATE app_user SET role="org" WHERE user_id=?', [o.user_id]); }
+      }
+    }
+    toast(pass ? '审核通过' : '已驳回'); if (pass) confetti(); loadReviews();
+  } catch (err) { toast(err.message || '审核操作失败', 'err'); }
+}
+async function claim(l) {
+  try {
+    if (API_MODE) await api.post(`/leads/${l.id}/claim`);
+    else {
+      const org = (uid() && await one('SELECT * FROM organization WHERE user_id=? AND status="approved"', [uid()])) || await one('SELECT * FROM organization WHERE status="approved" LIMIT 1');
+      await execute('UPDATE rescue_lead SET status="claimed",org_id=? WHERE id=? AND status="approved"', [org?.id || 1, l.id]);
+      const c = await one('SELECT status FROM rescue_lead WHERE id=?', [l.id]);
+      if (c.status !== 'claimed') return toast('线索已被认领', 'err');
+      await notify(l.user_id, 'lead_claimed', l.id);
+    }
+    toast('认领成功'); loadLeads();
+  } catch (err) { toast(err.message || '认领失败', 'err'); }
+}
+async function submitLead(f) {
+  if (needLogin()) return;
+  try {
+    if (API_MODE) await api.post('/leads', f);
+    else {
+      await execute('INSERT INTO rescue_lead(user_id,category,urgency,city,address,descr,status) VALUES(?,?,?,?,?,?,?)', [uid(), f.category, f.urgency, f.city, f.address, f.descr, 'pending']);
+      const id = (await one('SELECT MAX(id) m FROM rescue_lead')).m;
+      await enqueue('lead', id);
+    }
+    toast('线索已提交，待审核'); go('leads');
+  } catch (err) { toast(err.message || '线索提交失败', 'err'); }
+}
 async function publishAnimal(f) {
   if (!f.name?.trim()) return toast('请填写动物名字', 'err');
-  const org = (uid() && await one('SELECT * FROM organization WHERE user_id=? AND status="approved"', [uid()])) || await one('SELECT * FROM organization WHERE status="approved" LIMIT 1');
-  const health = [f.health, f.neutered ? '已绝育' : '待绝育', f.vaccinated ? '已免疫' : '待免疫'].filter(Boolean).join('；');
-  await execute(`INSERT INTO animal(org_id,name,species,breed,age,gender,city,care_level,monthly_cost,tags,status,health,descr,size,neutered,vaccinated)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [org?.id || 1, f.name.trim(), f.species, f.breed, f.age, f.gender, f.city || org?.city || '西安', f.care_level, f.monthly_cost, JSON.stringify(f.tags), 'pending', health, f.descr, f.size, f.neutered ? 1 : 0, f.vaccinated ? 1 : 0]);
-  const id = (await one('SELECT MAX(id) m FROM animal')).m;
-  await enqueue('animal', id);
-  toast('已提交审核', 'ok', '管理员通过后将出现在待领养列表');
-  go('orgapps');
+  try {
+    if (API_MODE) {
+      await api.post('/animals', f);
+    } else {
+      const org = (uid() && await one('SELECT * FROM organization WHERE user_id=? AND status="approved"', [uid()])) || await one('SELECT * FROM organization WHERE status="approved" LIMIT 1');
+      const health = [f.health, f.neutered ? '已绝育' : '待绝育', f.vaccinated ? '已免疫' : '待免疫'].filter(Boolean).join('；');
+      await execute(`INSERT INTO animal(org_id,name,species,breed,age,gender,city,care_level,monthly_cost,tags,status,health,descr,size,neutered,vaccinated)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [org?.id || 1, f.name.trim(), f.species, f.breed, f.age, f.gender, f.city || org?.city || '西安', f.care_level, f.monthly_cost, JSON.stringify(f.tags), 'pending', health, f.descr, f.size, f.neutered ? 1 : 0, f.vaccinated ? 1 : 0]);
+      const id = (await one('SELECT MAX(id) m FROM animal')).m;
+      await enqueue('animal', id);
+    }
+    toast('已提交审核', 'ok', '管理员通过后将出现在待领养列表');
+    go('orgapps');
+  } catch (err) { toast(err.message || '发布失败', 'err'); }
 }
 
 /* ---------- 组件 ---------- */
@@ -629,7 +859,7 @@ function shell() {
     </div>
     <div class="fbottom">
       <span>© 2026 归家领养匹配平台</span>
-      <span>数据存于 Tiana SQLite · 毕业设计演示版本</span>
+      <span>${API_MODE ? 'FastAPI + SQLite 本地后端 · 毕业设计演示版本' : '数据存于 Tiana SQLite · 毕业设计演示版本'}</span>
     </div>
   </footer>
   <button class="petpill" data-pet aria-label="云吸一口">${PAW}<span>云吸一口</span><i data-petn>0</i></button>
@@ -1056,7 +1286,7 @@ function bind() {
     if (href === location.hash) render();
   });
   on('#rematch', 'click', () => loadMatch().then(render));
-  on('#fillExample', 'click', async () => { if (needLogin()) return; const f = EXAMPLE.profile; await execute('INSERT OR REPLACE INTO adopter_profile(user_id,city,housing_type,sealed_window,landlord_ok,hours_per_day,monthly_budget,exp_years,family_agree,no_allergy,has_infant,cross_city_ok,preferred_species,pref_tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [uid(), f.city, f.housing_type, f.sealed_window, f.landlord_ok, f.hours_per_day, f.monthly_budget, f.exp_years, f.family_agree, f.no_allergy, f.has_infant, f.cross_city_ok, f.preferred_species, JSON.stringify(f.pref_tags)]); loadMatch().then(render); });
+  on('#fillExample', 'click', async () => { if (needLogin()) return; await saveProfile(EXAMPLE.profile); });
   on('#saveProfile', 'click', () => saveProfile({ city: val('pCity'), housing_type: val('pHousing'), sealed_window: ck('pSealed'), landlord_ok: ck('pLandlord'), hours_per_day: +val('pHours'), monthly_budget: +val('pBudget'), exp_years: +val('pExp'), family_agree: ck('pAgree'), no_allergy: ck('pAllergy'), has_infant: ck('pInfant'), cross_city_ok: 0, preferred_species: val('pSpecies'), pref_tags: val('pTags').split(',').map(x => x.trim()).filter(Boolean) }));
   on('#newLead', 'click', () => { if (needLogin()) return; openLeadDialog(); });
   on('[data-who]', 'click', () => { S.amenu = !S.amenu; S.nopen = false; render(); });
@@ -1146,12 +1376,13 @@ async function parseHash() {
     S.routeLoading = !S.detail;
     render();
     try {
-      const [fresh, orgs] = await Promise.all([
-        one('SELECT * FROM animal WHERE id=?', [animalId]),
+      const [freshRaw, orgs] = await Promise.all([
+        API_MODE ? api.get(`/animals/${animalId}`).catch(() => null) : one('SELECT * FROM animal WHERE id=?', [animalId]),
         loadOrganizations().catch(() => []),
         S.all.length ? Promise.resolve() : loadAnimals().catch(() => {})
       ]);
       if (seq !== detailSeq) return;
+      const fresh = API_MODE ? normalizeAnimal(freshRaw) : freshRaw;
       S.detail = fresh || S.detail;
       const orgId = S.detail?.org_id;
       S.detailOrg = orgs.find(o => o.id === orgId) || null;
@@ -1176,7 +1407,9 @@ async function parseHash() {
     S.routeLoading = !S.article;
     render();
     try {
-      const fresh = await one('SELECT * FROM article WHERE id=?', [articleId]);
+      const fresh = API_MODE
+        ? await api.get(`/articles/${articleId}`).catch(() => null)
+        : await one('SELECT * FROM article WHERE id=?', [articleId]);
       if (seq !== articleSeq) return;
       S.article = fresh || S.article;
     } catch (err) {
@@ -1287,9 +1520,13 @@ export async function mount(el) {
   el.style.setProperty('visibility', 'visible', 'important');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   el.innerHTML = '<div class="wrap" style="padding-top:24px"><div class="sk" style="height:46vh"></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px"><div class="sk" style="height:120px"></div><div class="sk" style="height:120px"></div><div class="sk" style="height:120px"></div><div class="sk" style="height:120px"></div></div></div>';
-  const resp = await fetch('./_tiana/session', { credentials: 'same-origin', cache: 'no-store' });
-  if (!resp.ok) { el.innerHTML = '<div class="boot">请重新登录 Tiana 后刷新。</div>'; return; }
-  session = await resp.json();
+  if (API_MODE) {
+    session = { is_app_owner: false, user: {} };
+  } else {
+    const resp = await fetch('./_tiana/session', { credentials: 'same-origin', cache: 'no-store' });
+    if (!resp.ok) { el.innerHTML = '<div class="boot">请重新登录 Tiana 后刷新。</div>'; return; }
+    session = await resp.json();
+  }
   await initDb(); await loadAccount(); if (S.uid) await loadNotifs();
   window.addEventListener('hashchange', parseHash);
   window.addEventListener('scroll', () => { const p = document.getElementById('progress'); if (p) { const h = document.documentElement; p.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; } document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add('in'); }); const y = scrollY; const top = document.querySelector('.top'); if (top) { if (y > lastY && y > 300) top.classList.add('hide'); else top.classList.remove('hide'); } lastY = y; if (window.__filmScrub) window.__filmScrub(); document.querySelectorAll('.sechead h2,.phead h1').forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) scramble(el); }); }, { passive: true });

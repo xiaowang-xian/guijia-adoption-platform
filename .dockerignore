@@ -1,0 +1,9 @@
+.git/
+node_modules/
+dist/
+web-dist/
+data/
+server/.venv/
+server/.pytest_cache/
+**/__pycache__/
+*.log
