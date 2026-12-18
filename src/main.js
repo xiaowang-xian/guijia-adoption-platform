@@ -163,9 +163,12 @@ function removeSavedSearch(id) { setSavedSearches(getSavedSearches().filter(x =>
 const STATUS_NAME = { submitted: '已提交', first_passed: '初审通过', interview: '面谈', home_check: '家访', signing: '签约', adopted: '已领养', followup: '回访', archived: '归档', rejected: '已驳回', withdrawn: '已撤回', pending: '待审核', approved: '已通过', claimed: '已认领', processing: '处理中', resolved: '已解决', closed: '已关闭', available: '待领养', reserved: '已预订', off: '暂不开放' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tags = a => { try { return JSON.parse(a.tags || '[]'); } catch { return []; } };
-const ph = p => !p ? '' : (API_MODE ? assetUrl(p) : (/^(https?:|data:|blob:|\/)/.test(p) ? p : 'assets/' + p));
+const staticUrl = p => API_MODE
+  ? assetUrl(p)
+  : (/^(https?:|data:|blob:|\/)/.test(p) ? p : 'assets/' + p);
+const ph = p => !p ? '' : staticUrl(p);
 let toastBox = null;
-const EMO = p => 'assets/emoji/' + p + '.svg';
+const EMO = p => staticUrl('emoji/' + p + '.svg');
 const PAW = '<img class="paw" src="' + EMO('paw-prints') + '" alt="">';
 const HEART = '<img class="paw" src="' + EMO('red-heart') + '" alt="">';
 const CUR_PAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#2F9E6E" stroke="#F6F2EA" stroke-width="1.5"><ellipse cx="6.4" cy="8" rx="2.5" ry="3.2"/><ellipse cx="12" cy="6.2" rx="2.5" ry="3.2"/><ellipse cx="17.6" cy="8" rx="2.5" ry="3.2"/><path d="M12 11c-3.8 0-6.9 2.8-6.9 5.7 0 1.9 1.5 3.2 3.4 3.2 1.2 0 2.3-.5 3.5-.5s2.3.5 3.5.5c1.9 0 3.4-1.3 3.4-3.2C18.9 13.8 15.8 11 12 11z"/></g><circle cx="9.6" cy="14.6" r="1.2" fill="rgba(255,255,255,.5)"/></svg>';
@@ -179,7 +182,7 @@ function toast(m, k = 'ok', desc) {
 }
 /* 图标 / 标识 / 空态 / FAQ（线性 SVG，替代 emoji） */
 function ic(n, s = 16) { if (n === 'paw') return '<img src="' + EMO('paw-prints') + '" width="' + s + '" height="' + s + '" alt="">'; const p = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', paw: '<circle cx="7" cy="8" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="17" cy="8" r="2.2"/><path d="M12 12c-3 0-5.5 2.4-5.5 5 0 1.6 1.2 2.6 2.7 2.6 1 0 1.8-.4 2.8-.4s1.8.4 2.8.4c1.5 0 2.7-1 2.7-2.6 0-2.6-2.5-5-5.5-5z"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>', heart: '<path d="M12 20s-7-4.6-9-9c-1.2-2.8.6-6 3.8-6 2 0 3.4 1.2 4.2 2.6C11.8 6.2 13.2 5 15.2 5c3.2 0 5 3.2 3.8 6-2 4.4-9 9-9 9z"/>', moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2m-3.5-6.5-1.4 1.4M6.9 17.1l-1.4 1.4m0-13 1.4 1.4m10.2 10.2 1.4 1.4"/>', bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>', home: '<path d="m3 11 9-7 9 7"/><path d="M5.5 10v10h13V10"/><path d="M9.5 20v-6h5v6"/>', grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>', brief: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 12.5h16"/>', chart: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/>', dots: '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>' }[n] || ''; return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
-const LOGO = '<img class="logo-mark" src="assets/logo.png" width="34" height="34" alt="归家 logo">';
+const LOGO = `<img class="logo-mark" src="${staticUrl('logo.png')}" width="34" height="34" alt="归家 logo">`;
 const emptyState = (t, d, btn) => `<div class="emptyx"><svg width="72" height="52" viewBox="0 0 72 52" fill="none" stroke="#7A857C" stroke-width="1.6" stroke-linecap="round"><path d="M10 40c0-14 11-24 26-24s26 10 26 24"/><path d="M10 40h52"/><path d="M22 16l-3-8 8 3M50 16l3-8-8 3"/><path d="M28 32h.01M44 32h.01"/><path d="M32 38c1.5 1.4 6.5 1.4 8 0"/><path d="M6 46h60"/></svg><b>${t}</b><span>${d || ''}</span>${btn || ''}</div>`;
 const FAQ = [['领养需要满足什么硬性条件？', '成年、有稳定住所与收入；租房需房东书面许可；养猫需封窗；家人同意且无严重过敏。平台会在初审与家访逐项核对。'], ['为什么匹配分数高仍可能被拒？', '分数只是排序参考，机构面谈与家访拥有一票否决权；在途申请、跨城安置条件不足等都会导致驳回。'], ['领养后还要接受回访吗？', '要。签约后进入回访期，机构按约定上门或视频回访；虐待、遗弃、转卖将追责并列入黑名单。'], ['可以只助养不领养吗？', '可以。助养承担部分口粮与医疗，动物仍由机构照护；助养期满可优先转为领养。']];
 const faq = () => `<div class="faq">${FAQ.map(f => `<details><summary>${f[0]}</summary><div class="fa">${f[1]}</div></details>`).join('')}</div>`;
@@ -533,7 +536,7 @@ function openLogin(tab = 'login') {
   const o = openDlg(`<div class="loginbox">
    <div class="loginmascot"><span class="lm"><img src="${EMO('cat')}" width="72" height="72" alt=""></span><span class="lm d2"><img src="${EMO('dog')}" width="72" height="72" alt=""></span></div>
    <div class="loginhi"><img src="${EMO('sparkles')}" width="16" height="16" alt="">嗨，我是归归！领养代替购买，从登录开始。</div>
-   <img class="login-logo" src="assets/logo.png" width="60" height="60" alt="">
+   <img class="login-logo" src="${staticUrl('logo.png')}" width="60" height="60" alt="">
    <h3>欢迎来到归家</h3><div class="dsub">领养代替购买 · 登录后可申请 / 上报 / 管理</div>
    <div class="ltabs"><button class="ltab ${tab !== 'reg' ? 'on' : ''}" data-ltab="login">登录</button><button class="ltab ${tab === 'reg' ? 'on' : ''}" data-ltab="reg">注册</button></div>
    <div class="lbody">${tab === 'reg' ? reg : list}</div>
@@ -832,7 +835,7 @@ function shell() {
   <footer class="foot">
     <div class="fin">
       <section class="fbrand">
-        <a class="flogo" href="#/home" aria-label="返回归家首页"><img class="foot-logo" src="assets/logo.png" width="34" height="34" alt=""><span><b>归家</b><em>领养匹配平台</em></span></a>
+        <a class="flogo" href="#/home" aria-label="返回归家首页"><img class="foot-logo" src="${staticUrl('logo.png')}" width="34" height="34" alt=""><span><b>归家</b><em>领养匹配平台</em></span></a>
         <p class="ftagline">让每一个等待的生命，都被温柔以待。</p>
         <div class="fpills"><span>真实档案</span><span>七维匹配</span><span>申请可追踪</span></div>
         <p class="fnote">毕业设计与商业化流程演示。公开救助资料仅用于课程设计与算法验证；机构、审核和申请流转数据为演示数据。</p>
@@ -899,7 +902,7 @@ function vHome() {
   <section class="sec"><div class="sechead"><div><span class="idx">05 / FAQ</span><h2>领养前必读</h2></div></div>${faq()}</section>
   <section class="sec"><div class="sechead"><div><span class="idx">06 / NEWS</span><h2>公益资讯</h2></div><a class="btn ghost sm" href="#/news">更多资讯</a></div>${newsList()}</section>
   <section class="sec filmsec"><div class="sechead"><div><span class="idx">07 / FILM</span><h2>领养故事影片</h2></div><div class="filmswitch">${['01 相遇', '02 陪伴', '03 回家'].map((t, i) => `<button class="fsw ${i === 0 ? 'on' : ''}" data-film="${i}">${t}</button>`).join('')}</div></div>
-  <div class="filmplayer"><video id="filmvideo" muted playsinline preload="metadata" controls src="assets/film.mp4" poster="${ph('animals/a05.jpg')}"></video><button class="playbig" data-play aria-label="播放影片"><i><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i></button></div>
+  <div class="filmplayer"><video id="filmvideo" muted playsinline preload="metadata" controls src="${staticUrl('film.mp4')}" poster="${ph('animals/a05.jpg')}"></video><button class="playbig" data-play aria-label="播放影片"><i><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i></button></div>
   <div class="filmnote"><img src="${EMO('sparkles')}" width="18" height="18" alt=""><span data-filmcap>${FILM_CAPS[0]}</span><span class="fnhint">点击画面播放 · 右上切换影片</span></div></section>`;
 }
 const fSelect = (id, value, options) => `<select id="${id}">${options.map(([v, t]) => `<option value="${esc(v)}" ${String(value) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
@@ -1199,7 +1202,7 @@ function initFilm() {
   v.addEventListener('click', () => { if (v.paused) v.play(); });
   sec.querySelectorAll('.fsw').forEach((b, i) => b.onclick = () => {
     sec.querySelectorAll('.fsw').forEach((x, k) => x.classList.toggle('on', k === i));
-    v.pause(); v.poster = 'assets/' + FILM_POSTERS[i]; v.src = 'assets/' + FILES[i]; sync(); if (cap) cap.textContent = FILM_CAPS[i];
+    v.pause(); v.poster = staticUrl(FILM_POSTERS[i]); v.src = staticUrl(FILES[i]); sync(); if (cap) cap.textContent = FILM_CAPS[i];
   });
   sync();
 }

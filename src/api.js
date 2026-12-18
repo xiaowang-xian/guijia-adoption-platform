@@ -1,6 +1,11 @@
-/* 本地 FastAPI 客户端。线上 Tiana 模式不启用。 */
-export const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? '' : '');
-export const API_MODE = import.meta.env.DEV || import.meta.env.VITE_API_BASE === '' || Boolean(import.meta.env.VITE_API_BASE);
+/* FastAPI 客户端；默认仅开发服务和 Web 生产构建启用，Tiana 组件库构建保持原模式。 */
+const viteEnv = import.meta.env;
+export const API_BASE = viteEnv.VITE_API_BASE ?? '';
+export const API_MODE =
+  viteEnv.DEV ||
+  viteEnv.MODE === 'web' ||
+  viteEnv.VITE_API_MODE === 'api' ||
+  viteEnv.VITE_API_BASE !== undefined;
 
 const TOKEN_KEY = 'gj_api_token';
 

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:web": "vite build --config vite.web.config.js",
+    "build:web": "vite build --config vite.web.config.js --mode web",
     "test": "node --test"
   },
   "dependencies": {
