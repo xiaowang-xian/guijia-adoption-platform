@@ -5,7 +5,7 @@ services:
     container_name: guijia-adoption
     restart: unless-stopped
     ports:
-      - "${APP_PORT:-8000}:10000"
+      - "${APP_PORT:-80}:10000"
     environment:
       DATABASE_PATH: /data/adoption.db
       WEB_DIST_DIR: /app/web-dist

@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/guijia-adoption-platform}"
 REPO_URL="${REPO_URL:-https://github.com/xiaowang-xian/guijia-adoption-platform.git}"
-APP_PORT="${APP_PORT:-8000}"
+APP_PORT="${APP_PORT:-80}"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "请使用 root 用户运行：sudo bash deploy/ecs-bootstrap.sh"
