@@ -1354,9 +1354,9 @@ function vCms() {
       <label>顶部公告（留空不显示）<input id="homeNotice" value="${esc(h.notice || '')}" placeholder="例如：本周六开放日，可预约面对面互动"></label>
       <label>眉标<input id="homeKicker" value="${esc(h.kicker || '')}"></label>
       <label>主标题第一行（可用换行）<textarea id="homeLine1">${esc(h.title_line1 || '')}</textarea></label>
-      <div class="drow"><label>强调字<input id="homeAccent" value="${esc(h.title_accent || '')}"></label><label>结尾<input id="homeLine2" value="${esc(h.title_line2 || '')}"></label></div>
+      <div class="cms-pair"><label>强调字<input id="homeAccent" value="${esc(h.title_accent || '')}"></label><label>结尾<input id="homeLine2" value="${esc(h.title_line2 || '')}"></label></div>
       <label>简介<textarea id="homeSubtitle">${esc(h.subtitle || '')}</textarea></label>
-      <div class="drow"><label>主按钮<input id="homePrimary" value="${esc(h.primary_cta || '')}"></label><label>次按钮<input id="homeSecondary" value="${esc(h.secondary_cta || '')}"></label></div>
+      <div class="cms-pair"><label>主按钮<input id="homePrimary" value="${esc(h.primary_cta || '')}"></label><label>次按钮<input id="homeSecondary" value="${esc(h.secondary_cta || '')}"></label></div>
       <label>本周之星
         <select id="homeFeatured"><option value="">自动选择有照片的动物</option>${animalOptions}</select>
       </label>
@@ -1366,13 +1366,13 @@ function vCms() {
       <h3>${a ? `编辑资讯 #${a.id}` : '发布首页资讯 / 公告'}</h3>
       <input type="hidden" id="artId" value="${a?.id || ''}">
       <label>标题<input id="artTitle" value="${esc(a?.title || '')}" placeholder="例如：冬季救助物资募集公告"></label>
-      <div class="drow"><label>分类<input id="artCategory" value="${esc(a?.category || '平台公告')}"></label><label>阅读分钟<input id="artReadMin" type="number" min="1" value="${a?.read_min || 5}"></label></div>
+      <div class="cms-pair"><label>分类<input id="artCategory" value="${esc(a?.category || '平台公告')}"></label><label>阅读分钟<input id="artReadMin" type="number" min="1" value="${a?.read_min || 5}"></label></div>
       <label>摘要<textarea id="artSummary" placeholder="首页资讯列表展示的一段话">${esc(a?.summary || '')}</textarea></label>
       <label>正文<textarea id="artBody" placeholder="资讯详情正文">${esc(a?.body || a?.content || '')}</textarea></label>
       <label>封面图（可选）<input type="file" id="artCoverFile" accept="image/*"><input type="hidden" id="artCover" value="${esc(a?.cover || '')}"></label>
       <div id="artCoverPreview" class="media-preview">${a?.cover ? `<span class="media-chip"><img src="${ph(a.cover)}" alt=""></span>` : ''}</div>
-      <div class="drow"><label class="ck"><input type="checkbox" class="sw" id="artTop" ${a?.top ? 'checked' : ''}>置顶</label><label>状态<select id="artStatus"><option value="published" ${a?.status !== 'draft' ? 'selected' : ''}>发布</option><option value="draft" ${a?.status === 'draft' ? 'selected' : ''}>草稿</option></select></label></div>
-      <div class="drow"><button class="btn" id="saveArticle" type="submit">${a ? '保存修改' : '发布资讯'}</button><button class="btn ghost" id="resetArticle" type="button">清空表单</button></div>
+      <div class="cms-pair cms-options"><label class="ck"><input type="checkbox" class="sw" id="artTop" ${a?.top ? 'checked' : ''}>置顶</label><label>状态<select id="artStatus"><option value="published" ${a?.status !== 'draft' ? 'selected' : ''}>发布</option><option value="draft" ${a?.status === 'draft' ? 'selected' : ''}>草稿</option></select></label></div>
+      <div class="form-actions"><button class="btn" id="saveArticle" type="submit">${a ? '保存修改' : '发布资讯'}</button><button class="btn ghost" id="resetArticle" type="button">清空表单</button></div>
     </form>
   </div>
   <div class="panel" style="margin-top:20px"><h3>已发布 / 草稿资讯</h3><div class="cms-list">${S.adminArticles.map(x => `<article><div><b>${x.top ? '【置顶】' : ''}${esc(x.title)}</b><p>${esc(x.summary || x.body || '')}</p><span class="meta">${esc(x.category)} · ${x.status === 'published' ? '已发布' : '草稿'} · ${x.views || 0} 阅读</span></div><span class="rowacts"><button class="btn ghost sm" data-art-edit="${x.id}">编辑</button><button class="btn danger sm" data-art-del="${x.id}">删除</button></span></article>`).join('') || '<div class="empty">暂无资讯</div>'}</div></div>
