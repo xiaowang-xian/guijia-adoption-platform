@@ -7,3 +7,4 @@ data/
 server/.venv/
 server/.pytest_cache/
 server/.env
+/guijia-release.tar.gz
