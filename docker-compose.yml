@@ -1,0 +1,26 @@
+services:
+  guijia:
+    build: .
+    image: guijia-adoption:latest
+    container_name: guijia-adoption
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:10000"
+    environment:
+      DATABASE_PATH: /data/adoption.db
+      WEB_DIST_DIR: /app/web-dist
+      ALLOW_DEV_LOGIN: "${ALLOW_DEV_LOGIN:-true}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-*}"
+      AUTH_SECRET: "${AUTH_SECRET:?请先在 .env 中设置 AUTH_SECRET}"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:10000/api/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
