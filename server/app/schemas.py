@@ -25,6 +25,8 @@ class AnimalOut(BaseModel):
     vaccinated: int | None = None
     photo: str | None = None
     photo_url: str | None = None
+    photos: list[str] = Field(default_factory=list)
+    video_url: str | None = None
     source_url: str | None = None
     sponsor: str | None = None
 

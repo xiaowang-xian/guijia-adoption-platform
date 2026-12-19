@@ -68,7 +68,9 @@ async function initDb() {
 const one = async (s, a) => (await execute(s, a))[0] || null;
 
 /* ---------- 状态 ---------- */
-const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, profileLoaded: false, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0, routeLoaded: {}, moreOpen: false };
+const DEFAULT_HOME = { kicker: 'ADOPT · DON\'T SHOP — VOL.07', title_line1: '给流浪的它，\n一个', title_accent: '家', title_line2: '。', subtitle: '真实救助档案 · 七维加权智能匹配 · 先审后发全程可追溯。我们用设计与算法，让每一次领养都透明、高效、有温度。', primary_cta: '浏览待领养', secondary_cta: '智能匹配', notice: '', featured_animal_id: null };
+const emptyPublishMedia = () => ({ photo: '', photos: [], video_url: '', uploading: false });
+const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, profileLoaded: false, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, home: { ...DEFAULT_HOME }, adminArticles: [], editingArticleId: null, publishMedia: emptyPublishMedia(), role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0, routeLoaded: {}, moreOpen: false };
 const FLOW = { submitted: 'first_passed', first_passed: 'interview', interview: 'home_check', home_check: 'signing', signing: 'adopted', adopted: 'followup', followup: 'archived' };
 const FAV_KEY = 'gj_favs';
 const FAV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
@@ -192,7 +194,17 @@ const NEWS = [
   { pin: 0, date: '2026-12-13', title: '审核时效承诺：线索与申请 48 小时内初审', sum: '求助线索与领养申请提交后，机构须在 48 小时内完成初审并反馈；超时由管理员督办。', href: '#/leads' },
   { pin: 0, date: '2026-12-10', title: '冬季流浪猫救助指南：保温窝与介入判断', sum: '如何为流浪猫搭建保温窝、何时需要人为介入、TNR 与领养的区别，详见科普库专题。', href: '#/science' },
 ];
-const newsList = () => `<div class="news">${NEWS.map(n => `<a class="nitem reveal" href="${n.href}">${n.pin ? '<span class="pin">置顶</span>' : ''}<div class="nb"><b>${esc(n.title)}</b><p>${esc(n.sum)}</p><span class="nd">${n.date}</span></div>${ic('arrow', 14)}</a>`).join('')}</div>`;
+const newsList = () => {
+  const dynamic = (S.articles || []).slice(0, 4).map(a => ({
+    pin: a.top,
+    title: a.title,
+    sum: a.summary || a.body || a.content || '',
+    meta: `${a.category || '平台资讯'} · 约${a.read_min || 5}分钟`,
+    href: `#/article/${a.id}`
+  }));
+  const items = dynamic.length ? dynamic : NEWS.map(n => ({ ...n, meta: n.date }));
+  return `<div class="news">${items.map(n => `<a class="nitem reveal" href="${n.href}">${n.pin ? '<span class="pin">置顶</span>' : ''}<div class="nb"><b>${esc(n.title)}</b><p>${esc(n.sum)}</p><span class="nd">${esc(n.meta || '')}</span></div>${ic('arrow', 14)}</a>`).join('')}</div>`;
+};
 function vNews() { return `<div class="phead"><span class="idx">NEWS / 公益资讯</span><h1>平台公告与救助资讯</h1><p>平台运营公告、审核时效承诺与季节性救助指南。科普长文见科普知识库。</p></div>${newsList()}<section class="sec"><div class="sechead"><div><span class="idx">LINK</span><h2>科普知识库</h2></div><a class="btn ghost sm" href="#/science">进入科普库</a></div><div class="sci">${S.articles.slice(0, 3).map(scard).join('')}</div></section>`; }
 /* Dialog / Command（Radix & shadcn 语义的 vanilla 移植） */
 function closeDlg() { const o = document.getElementById('ovl'); if (o) o.remove(); }
@@ -312,7 +324,16 @@ function matchBaseAnimal(a) {
 function deriveAnimalList() { S.animals = (S.all || []).filter(matchBaseAnimal); }
 function normalizeAnimal(a) {
   if (!a) return a;
-  return { ...a, tags: typeof a.tags === 'string' ? a.tags : JSON.stringify(a.tags || []) };
+  let photos = [];
+  try { photos = typeof a.photos === 'string' ? JSON.parse(a.photos || '[]') : (a.photos || []); } catch { photos = []; }
+  if (!Array.isArray(photos)) photos = [];
+  if (a.photo && !photos.includes(a.photo)) photos.unshift(a.photo);
+  return {
+    ...a,
+    photos,
+    video_url: a.video_url || '',
+    tags: typeof a.tags === 'string' ? a.tags : JSON.stringify(a.tags || [])
+  };
 }
 async function loadAnimals() {
   S.all = await cached('animals', async () => {
@@ -383,6 +404,15 @@ async function loadArticles() {
     if (API_MODE) return api.get('/articles');
     return execute('SELECT * FROM article WHERE status="published" ORDER BY top DESC, id');
   }, 30000);
+}
+async function loadSiteContent() {
+  if (!API_MODE) { S.home = { ...DEFAULT_HOME }; return; }
+  try { S.home = { ...DEFAULT_HOME, ...(await api.get('/site-content')) }; }
+  catch { S.home = { ...DEFAULT_HOME }; }
+}
+async function loadAdminArticles() {
+  if (!API_MODE) { S.adminArticles = S.articles; return; }
+  S.adminArticles = await api.get('/admin/articles');
 }
 async function loadOrgApps() {
   if (API_MODE) {
@@ -770,18 +800,133 @@ async function publishAnimal(f) {
       const id = (await one('SELECT MAX(id) m FROM animal')).m;
       await enqueue('animal', id);
     }
-    toast('已提交审核', 'ok', '管理员通过后将出现在待领养列表');
+    S.publishMedia = emptyPublishMedia();
+    toast('已提交审核', 'ok', '照片、视频和资料已进入管理员审核队列');
     go('orgapps');
   } catch (err) { toast(err.message || '发布失败', 'err'); }
+}
+async function uploadAnimalPhotos(fileList) {
+  if (!API_MODE) return toast('当前离线演示模式不支持文件上传', 'err');
+  const files = Array.from(fileList || []).slice(0, 9 - S.publishMedia.photos.length);
+  if (!files.length) return;
+  S.publishMedia.uploading = true;
+  const input = $('aPhotos'); const button = $('pubAnimal');
+  if (input) input.disabled = true;
+  if (button) button.textContent = '媒体上传中…';
+  try {
+    for (const file of files) {
+      if (file.size > 10 * 1024 * 1024) { toast(`${file.name} 超过 10MB`, 'err'); continue; }
+      const fd = new FormData(); fd.append('file', file);
+      const result = await api.upload('/uploads', fd);
+      S.publishMedia.photos.push(result.url);
+      if (!S.publishMedia.photo) S.publishMedia.photo = result.url;
+      const preview = $('photoPreview'); if (preview) preview.innerHTML = publishPhotoPreview();
+    }
+  } catch (err) { toast(err.message || '照片上传失败', 'err'); }
+  finally {
+    S.publishMedia.uploading = false;
+    if (input) { input.disabled = false; input.value = ''; }
+    if (button) button.textContent = '提交审核';
+  }
+}
+async function uploadAnimalVideo(file) {
+  if (!file) return;
+  if (!API_MODE) return toast('当前离线演示模式不支持文件上传', 'err');
+  if (file.size > 100 * 1024 * 1024) return toast('视频不能超过 100MB', 'err');
+  S.publishMedia.uploading = true;
+  try {
+    const fd = new FormData(); fd.append('file', file);
+    const result = await api.upload('/uploads', fd);
+    S.publishMedia.video_url = result.url;
+    const preview = $('videoPreview'); if (preview) preview.innerHTML = publishVideoPreview();
+    toast('视频上传成功');
+  } catch (err) { toast(err.message || '视频上传失败', 'err'); }
+  finally {
+    S.publishMedia.uploading = false;
+    const input = $('aVideo'); if (input) { input.disabled = false; input.value = ''; }
+  }
+}
+function removeAnimalPhoto(index) {
+  S.publishMedia.photos.splice(index, 1);
+  S.publishMedia.photo = S.publishMedia.photos[0] || '';
+  const preview = $('photoPreview'); if (preview) preview.innerHTML = publishPhotoPreview();
+}
+function removeAnimalVideo() {
+  S.publishMedia.video_url = '';
+  const preview = $('videoPreview'); if (preview) preview.innerHTML = '';
+}
+function switchGalleryPhoto(src) {
+  const main = document.querySelector('#galleryMain');
+  if (!main || !src) return;
+  main.innerHTML = `<img class="detail-main-media" id="detailMainImage" src="${src}" alt="动物照片">`;
+  document.querySelectorAll('.mediathumbs button').forEach(b => b.classList.toggle('on', b.dataset.galleryPhoto === src));
+}
+async function saveHomeContent(event) {
+  event.preventDefault();
+  if (!API_MODE) return toast('离线模式不支持保存首页配置', 'err');
+  const payload = {
+    kicker: val('homeKicker'), title_line1: val('homeLine1'), title_accent: val('homeAccent'),
+    title_line2: val('homeLine2'), subtitle: val('homeSubtitle'), primary_cta: val('homePrimary'),
+    secondary_cta: val('homeSecondary'), notice: val('homeNotice'),
+    featured_animal_id: val('homeFeatured') ? +val('homeFeatured') : null
+  };
+  try {
+    const result = await api.put('/admin/site-content', payload);
+    S.home = result.content;
+    S.routeLoaded.home = false;
+    toast('首页配置已保存');
+    await loadSiteContent();
+  } catch (err) { toast(err.message || '保存失败', 'err'); }
+}
+function articlePayload() {
+  return {
+    title: val('artTitle'), category: val('artCategory'), summary: val('artSummary'),
+    body: val('artBody'), cover: val('artCover'), read_min: +val('artReadMin') || 5,
+    top: ck('artTop'), status: val('artStatus')
+  };
+}
+async function saveArticle(event) {
+  event.preventDefault();
+  if (!API_MODE) return toast('离线模式不支持资讯管理', 'err');
+  const id = val('artId');
+  try {
+    if (id) await api.put(`/admin/articles/${id}`, articlePayload());
+    else await api.post('/admin/articles', articlePayload());
+    S.editingArticleId = null;
+    await Promise.all([loadAdminArticles(), loadArticles()]);
+    toast(id ? '资讯已更新' : '资讯已发布');
+    render();
+  } catch (err) { toast(err.message || '保存失败', 'err'); }
+}
+function resetArticleForm() { S.editingArticleId = null; render(); }
+function editArticle(id) { S.editingArticleId = id; render(); }
+async function deleteArticle(id) {
+  if (!confirm('确认删除这条资讯？')) return;
+  try {
+    await api.delete(`/admin/articles/${id}`);
+    if (S.editingArticleId === id) S.editingArticleId = null;
+    await Promise.all([loadAdminArticles(), loadArticles()]);
+    toast('资讯已删除'); render();
+  } catch (err) { toast(err.message || '删除失败', 'err'); }
+}
+async function uploadArticleCover(file) {
+  if (!file) return;
+  try {
+    const fd = new FormData(); fd.append('file', file);
+    const result = await api.upload('/uploads', fd);
+    const input = $('artCover'); if (input) input.value = result.url;
+    const preview = $('artCoverPreview');
+    if (preview) preview.innerHTML = `<span class="media-chip"><img src="${ph(result.url)}" alt="封面预览"></span>`;
+  } catch (err) { toast(err.message || '封面上传失败', 'err'); }
 }
 
 /* ---------- 组件 ---------- */
 const vr = () => S.viewRole || (S.role === 'guest' || S.role === 'none' ? 'citizen' : S.role);
-const nav = () => { const b = [['home', '首页'], ['animals', '待领养'], ['science', '科普库'], ['news', '公益资讯'], ['leads', '线索大厅']]; const e = vr() === 'citizen' ? [['match', '智能匹配'], ['profile', '我的档案'], ['myapps', '我的申请']] : vr() === 'org' ? [['match', '智能匹配'], ['organimal', '发布动物'], ['orgapps', '申请处理']] : [['match', '智能匹配'], ['organimal', '发布动物'], ['orgapps', '申请处理'], ['review', '审核'], ['stats', '看板']]; return [...b, ...e]; };
+const nav = () => { const b = [['home', '首页'], ['animals', '待领养'], ['science', '科普库'], ['news', '公益资讯'], ['leads', '线索大厅']]; const e = vr() === 'citizen' ? [['match', '智能匹配'], ['profile', '我的档案'], ['myapps', '我的申请']] : vr() === 'org' ? [['match', '智能匹配'], ['organimal', '发布动物'], ['orgapps', '申请处理']] : [['match', '智能匹配'], ['organimal', '发布动物'], ['orgapps', '申请处理'], ['review', '审核'], ['cms', '首页内容'], ['stats', '看板']]; return [...b, ...e]; };
 const mobileItems = () => vr() === 'citizen'
   ? [['home', '首页', 'home'], ['animals', '领养', 'grid'], ['match', '匹配', 'paw'], ['myapps', '申请', 'doc'], ['profile', '我的', 'user']]
   : [['home', '首页', 'home'], ['animals', '动物', 'grid'], ['orgapps', '申请', 'doc'], ['organimal', '发布', 'brief'], ['stats', '看板', 'chart']];
-const MOBILE_MORE_ICONS = { science: 'doc', news: 'doc', leads: 'bell', match: 'paw', profile: 'user', myapps: 'doc', organimal: 'brief', orgapps: 'doc', review: 'check', stats: 'chart' };
+const MOBILE_MORE_ICONS = { science: 'doc', news: 'doc', leads: 'bell', match: 'paw', profile: 'user', myapps: 'doc', organimal: 'brief', orgapps: 'doc', review: 'check', cms: 'doc', stats: 'chart' };
 const mobileNav = () => {
   const items = mobileItems();
   return `<nav class="mtab has-more" aria-label="移动端主导航">${items.map(([r, t, i]) => `<a href="#/${r}" class="${S.route === r ? 'on' : ''}" ${S.route === r ? 'aria-current="page"' : ''}>${ic(i, 20)}<span>${t}</span></a>`).join('')}<button type="button" class="mtab-more ${S.moreOpen ? 'on' : ''}" data-mmore aria-label="打开全部功能" aria-expanded="${S.moreOpen}" aria-controls="mMoreSheet">${ic('dots', 20)}<span>更多</span></button></nav>`;
@@ -869,15 +1014,17 @@ function shell() {
   <button class="totop" data-totop aria-label="回到顶部"><svg class="ring" viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="17"/><circle class="tp" cx="20" cy="20" r="17"/></svg>${PAW}</button>`;
 }
 function vHome() {
-  const feat = S.all.find(a => a.status === 'available' && a.photo) || S.all[0];
+  const h = S.home || DEFAULT_HOME;
+  const selectedFeat = h.featured_animal_id ? S.all.find(a => a.id === +h.featured_animal_id && a.status === 'available') : null;
+  const feat = selectedFeat || S.all.find(a => a.status === 'available' && a.photo) || S.all[0];
   const hero = S.all.find(a => a.photo && a.species === '狗') || feat;
   const slides = S.all.filter(a => a.photo && a.status === 'available').slice(0, 5);
   if (!slides.length && hero) slides.push(hero);
   return `<section class="hero"><div class="slides">${slides.map((s, i) => `<div class="slide ${i === 0 ? 'on' : ''}" style="background-image:url('${ph(s.photo)}')"></div>`).join('')}</div><div class="scrim"></div>
   <div class="herofloat" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<span class="hf" style="--d:${(i * 1.6).toFixed(1)}s;--x:${6 + i * 11}%">${i % 2 ? PAW : HEART}</span>`).join('')}</div>
-  <div class="in"><span class="kicker">ADOPT · DON'T SHOP — VOL.07</span><h1>给流浪的它，<br>一个<em>家</em>。</h1>
-  <p>真实救助档案 · 七维加权智能匹配 · 先审后发全程可追溯。我们用设计与算法，让每一次领养都透明、高效、有温度。</p>
-  <div class="hercta"><a class="btn light" href="#/animals">浏览待领养</a><a class="btn ghost" style="color:#F6F2EA;border-color:#F6F2EA" href="#/match">智能匹配</a></div>
+  <div class="in">${h.notice ? `<div class="heronotice">${esc(h.notice)}</div>` : ''}<span class="kicker">${esc(h.kicker)}</span><h1>${esc(h.title_line1).replace(/\n/g, '<br>')}<em>${esc(h.title_accent)}</em>${esc(h.title_line2)}</h1>
+  <p>${esc(h.subtitle)}</p>
+  <div class="hercta"><a class="btn light" href="#/animals">${esc(h.primary_cta)}</a><a class="btn ghost" style="color:#F6F2EA;border-color:#F6F2EA" href="#/match">${esc(h.secondary_cta)}</a></div>
   <div class="hmeta"><a href="#/animals"><i>${S.counts?.available ?? 0}</i> 只可领养</a><a href="#/animals"><i>${S.counts?.animals ?? 0}</i> 份真实档案</a><a href="#/science"><i>48h</i> 初审时效承诺</a><a href="https://www.cawabj.cn/adopt" target="_blank" rel="noreferrer">源 · cawabj.cn/adopt ↗</a></div></div>
   <button class="hnav prev" data-slide="-1" aria-label="上一张">‹</button><button class="hnav next" data-slide="1" aria-label="下一张">›</button>
   <div class="hdots">${slides.map((s, i) => `<button class="hdot ${i === 0 ? 'on' : ''}" data-dot="${i}" aria-label="${esc(s.name)}"></button>`).join('')}</div>
@@ -960,13 +1107,26 @@ function adoptionRequirements(a, org) {
   <div class="flowmini">${APP_STEPS.map(([k, t], i) => `<span><b>${i + 1}</b>${t}</span>`).join('')}</div>
   <p class="meta">${org?.name ? `救助机构：${esc(org.name)}。` : ''}领养费用、押金、疫苗/绝育包含项与送养方式以机构公示和沟通为准；平台不代收领养费用。</p>`;
 }
+function animalGallery(a) {
+  const photos = (a.photos || []).filter(Boolean);
+  if (!photos.length && a.photo) photos.push(a.photo);
+  const cover = photos[0] || '';
+  const main = a.video_url
+    ? `<video class="detail-main-media" src="${ph(a.video_url)}" controls playsinline preload="metadata" poster="${ph(cover)}"></video>`
+    : cover ? `<img class="detail-main-media" id="detailMainImage" src="${ph(cover)}" alt="${esc(a.name)}">` : `<span class="athumb lg">${PAW}</span>`;
+  const thumbs = photos.length > 1 || a.video_url ? `<div class="mediathumbs">
+    ${photos.map((p, i) => `<button type="button" class="${!a.video_url && i === 0 ? 'on' : ''}" data-gallery-photo="${ph(p)}" aria-label="查看第${i + 1}张照片"><img src="${ph(p)}" alt=""></button>`).join('')}
+    ${a.video_url ? `<span class="videothumb">视频</span>` : ''}
+  </div>` : '';
+  return `<div id="galleryMain" class="gallery-main">${main}</div>${thumbs}`;
+}
 function vDetail() {
   const a = S.detail; if (!a) return '<div class="empty">加载中…</div>';
   const org = S.detailOrg;
   const tl = [['已救助进站', '收容建档'], ['免疫驱虫', a.vaccinated ? '已完成' : '待完成'], ['绝育', a.neutered ? '已完成' : '待完成'], ['开放领养', a.status === 'available' ? '当前可领养' : '暂不开放'], ['助养支持', a.sponsor ? '助养至 ' + a.sponsor : '待助养']];
   const similar = similarAnimals(a);
   return `<section class="sec"><a class="back" href="#/animals">← 返回列表</a><div class="detail">
-  <div class="dph reveal">${a.photo ? `<img src="${ph(a.photo)}" alt="${esc(a.name)}">` : ''}</div>
+  <div class="dph reveal media-gallery">${animalGallery(a)}</div>
   <div class="dbody"><span class="idx">ANIMAL PROFILE</span><h2>${esc(a.name)}</h2>
   <div class="meta">${esc(a.species)} · ${esc(a.breed)} · ${esc(a.gender)} · ${esc(a.age)} · ${esc(a.city)}</div>
   <div class="badges"><span class="badge ${a.neutered ? 'ok' : ''}">${a.neutered ? '已绝育' : '待绝育'}</span><span class="badge ${a.vaccinated ? 'ok' : ''}">${a.vaccinated ? '已免疫' : '待免疫'}</span><span class="badge">照护${esc(a.care_level)}</span><span class="badge">预估月开销 ${a.monthly_cost} 元</span>${a.sponsor ? `<span class="badge ok">助养至 ${esc(a.sponsor)}</span>` : ''}</div>
@@ -1066,8 +1226,28 @@ function vOrgAnimal() { return `<section class="sec"><span class="idx">PUBLISH</
   <label class="ck"><input type="checkbox" class="sw" id="aVaccinated">已免疫</label>
   <label class="full">健康说明<input id="aHealth" placeholder="驱虫、伤病、特殊照护需求等"></label>
   <label class="full">救助故事 / 简介<textarea id="aDescr" placeholder="它的来历、性格、适合的家庭……"></textarea></label>
-  <div class="full"><button class="btn" id="pubAnimal">提交审核</button><p class="meta">先审后发：管理员通过后上架；绝育/免疫会同时写入结构化字段与健康说明。</p></div>
+  <div class="full media-uploader">
+    <label>动物照片（必传，最多 9 张）
+      <input type="file" id="aPhotos" accept="image/jpeg,image/png,image/webp,image/gif" multiple ${S.publishMedia.uploading ? 'disabled' : ''}>
+    </label>
+    <div class="media-preview" id="photoPreview">${publishPhotoPreview()}</div>
+    <label>介绍视频（可选，MP4/WebM/MOV，最大 100MB）
+      <input type="file" id="aVideo" accept="video/mp4,video/webm,video/quicktime" ${S.publishMedia.uploading ? 'disabled' : ''}>
+    </label>
+    <div class="media-preview" id="videoPreview">${publishVideoPreview()}</div>
+    <p class="meta">照片和视频会随审核单提交给管理员；未上传照片不能提交。</p>
+  </div>
+  <div class="full"><button class="btn" id="pubAnimal" ${S.publishMedia.uploading ? 'disabled' : ''}>${S.publishMedia.uploading ? '媒体上传中…' : '提交审核'}</button><p class="meta">先审后发：管理员通过后上架；绝育/免疫会同时写入结构化字段与健康说明。</p></div>
 </div></section>`; }
+function publishPhotoPreview() {
+  const m = S.publishMedia;
+  return m.photos.map((url, i) => `<span class="media-chip"><img src="${ph(url)}" alt="待审核照片${i + 1}"><button type="button" data-remove-photo="${i}" aria-label="移除照片">×</button>${i === 0 ? '<em>封面</em>' : ''}</span>`).join('');
+}
+function publishVideoPreview() {
+  const m = S.publishMedia;
+  if (!m.video_url) return '';
+  return `<span class="media-chip video"><video src="${ph(m.video_url)}" controls preload="metadata"></video><button type="button" data-remove-video aria-label="移除视频">×</button><em>介绍视频</em></span>`;
+}
 function orgAppActions(a, compact = true) {
   const active = ['submitted', 'first_passed', 'interview', 'home_check', 'signing'].includes(a.status);
   return `<div class="rowacts">
@@ -1112,7 +1292,21 @@ function vOrgApps() { return `<section class="sec"><span class="idx">PROCESS</sp
     <td class="meta">${esc(a.created_at || '')}</td>
     <td>${orgAppActions(a)}</td>
   </tr>`).join('') || '<tr><td colspan="7" class="empty">暂无申请</td></tr>'}</tbody></table></div></section>`; }
-function vReview() { return `<section class="sec"><span class="idx">REVIEW</span><h2>内容审核队列</h2><div class="panel" style="margin-top:20px"><table><thead><tr><th>编号</th><th>类型</th><th>目标</th><th>时间</th><th>操作</th></tr></thead><tbody>${S.reviews.map(r => `<tr><td>${r.id}</td><td>${{ animal: '动物', lead: '线索', org: '机构' }[r.target_type] || r.target_type}</td><td>${r.target_id}</td><td class="meta">${esc(r.created_at)}</td><td><button class="btn sm" data-decide="${r.id}" data-pass="1">通过</button> <button class="btn ghost sm" data-decide="${r.id}" data-pass="0">驳回</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">队列已清空</td></tr>'}</tbody></table></div></section>`; }
+function reviewTarget(r) {
+  const t = r.target;
+  if (r.target_type === 'animal' && t) {
+    const photo = t.photos?.[0] || t.photo_url || t.photo;
+    return `<div class="review-target">${photo ? `<img src="${ph(photo)}" alt="">` : `<span class="athumb">${PAW}</span>`}<div><b>${esc(t.name)}</b><p>${esc(t.species || '')} · ${esc(t.breed || '')} · ${esc(t.city || '')}</p><p class="meta">${esc(t.descr || '')}</p>${t.video_url ? `<video src="${ph(t.video_url)}" controls preload="metadata"></video>` : ''}</div></div>`;
+  }
+  if (r.target_type === 'lead' && t) return `<div class="review-text"><b>${esc(t.category || '救助线索')} · ${esc(t.urgency || '')}</b><p>${esc(t.city || '')} ${esc(t.address || '')}</p><p>${esc(t.descr || '')}</p></div>`;
+  if (r.target_type === 'org' && t) return `<div class="review-text"><b>${esc(t.name || '机构')}</b><p>${esc(t.city || '')} ${esc(t.address || '')}</p><p>${esc(t.intro || '')}</p></div>`;
+  return `对象 #${r.target_id}`;
+}
+function vReview() { return `<section class="sec"><span class="idx">REVIEW</span><h2>内容审核队列</h2><div class="panel review-panel" style="margin-top:20px">${S.reviews.map(r => `<article class="review-card">
+  <div class="review-head"><span class="tag">${{ animal: '动物档案', lead: '救助线索', org: '机构资质' }[r.target_type] || r.target_type} #${r.target_id}</span><span class="meta">${esc(r.created_at || '')}</span></div>
+  ${reviewTarget(r)}
+  <div class="review-actions"><button class="btn sm" data-decide="${r.id}" data-pass="1">审核通过</button><button class="btn ghost sm" data-decide="${r.id}" data-pass="0">驳回并填写原因</button></div>
+</article>`).join('') || emptyState('审核队列已清空', '新发布的动物、线索和机构申请会出现在这里')}</div></section>`; }
 function donut(data, colors) { const tot = data.reduce((t, d) => t + d.c, 0) || 1; let acc = 0; const segs = data.map((d, i) => { const a0 = acc / tot * 360; acc += d.c; const a1 = acc / tot * 360; const large = a1 - a0 > 180 ? 1 : 0; const r = 70, cx = 90, cy = 90; const p0 = [cx + r * Math.cos((a0 - 90) * Math.PI / 180), cy + r * Math.sin((a0 - 90) * Math.PI / 180)]; const p1 = [cx + r * Math.cos((a1 - 90) * Math.PI / 180), cy + r * Math.sin((a1 - 90) * Math.PI / 180)]; return `<path d="M${cx},${cy} L${p0} A${r},${r} 0 ${large} 1 ${p1} Z" fill="${colors[i % colors.length]}"/>`; }).join(''); return `<svg width="180" height="180" viewBox="0 0 180 180">${segs}<circle cx="90" cy="90" r="42" fill="#FFFDF8"/><text x="90" y="96" text-anchor="middle" font-size="22" font-weight="800" fill="#123B2C">${tot}</text></svg>`; }
 function hbar(data, colors) { const max = Math.max(...data.map(d => d.c), 1); return `<div class="dims">${data.map((d, i) => `<div class="dim"><span class="dl" style="width:80px">${esc(d.label)}</span><span class="bar"><i data-w="${d.c / max * 100}" style="background:${colors[i % colors.length]}"></i></span><span class="dv">${d.c}</span></div>`).join('')}</div>`; }
 function funnelData(byStatus = []) {
@@ -1149,7 +1343,42 @@ function vStats() { const s = S.stats || { byStatus: [], bySpecies: [], byCare: 
   <div class="chart"><h4>照护难度分布</h4>${hbar(s.byCare.map(d => ({ label: d.care_level, c: d.c })), C)}</div>
   <div class="chart"><h4>申请状态分布</h4>${hbar(s.byStatus.map(d => ({ label: STATUS_NAME[d.status] || d.status, c: d.c })), C)}</div></div></section>`;
 }
-const VIEWS = { home: vHome, animals: vAnimals, animal: vDetail, match: vMatch, science: vScience, article: vArticle, news: vNews, profile: vProfile, myapps: vMyApps, leads: vLeads, organimal: vOrgAnimal, orgapps: vOrgApps, review: vReview, stats: vStats };
+function vCms() {
+  const h = S.home || DEFAULT_HOME;
+  const a = S.editingArticleId ? S.adminArticles.find(x => x.id === S.editingArticleId) : null;
+  const animalOptions = S.all.filter(x => x.status === 'available').map(x => `<option value="${x.id}" ${+h.featured_animal_id === x.id ? 'selected' : ''}>#${x.id} ${esc(x.name)}</option>`).join('');
+  return `<section class="sec"><span class="idx">CMS</span><h2>首页内容管理</h2>
+  <div class="cms-grid">
+    <form class="panel form cms-form" id="homeForm">
+      <h3>首屏文案与精选动物</h3>
+      <label>顶部公告（留空不显示）<input id="homeNotice" value="${esc(h.notice || '')}" placeholder="例如：本周六开放日，可预约面对面互动"></label>
+      <label>眉标<input id="homeKicker" value="${esc(h.kicker || '')}"></label>
+      <label>主标题第一行（可用换行）<textarea id="homeLine1">${esc(h.title_line1 || '')}</textarea></label>
+      <div class="drow"><label>强调字<input id="homeAccent" value="${esc(h.title_accent || '')}"></label><label>结尾<input id="homeLine2" value="${esc(h.title_line2 || '')}"></label></div>
+      <label>简介<textarea id="homeSubtitle">${esc(h.subtitle || '')}</textarea></label>
+      <div class="drow"><label>主按钮<input id="homePrimary" value="${esc(h.primary_cta || '')}"></label><label>次按钮<input id="homeSecondary" value="${esc(h.secondary_cta || '')}"></label></div>
+      <label>本周之星
+        <select id="homeFeatured"><option value="">自动选择有照片的动物</option>${animalOptions}</select>
+      </label>
+      <button class="btn" id="saveHome" type="submit">保存首页配置</button>
+    </form>
+    <form class="panel form cms-form" id="articleForm">
+      <h3>${a ? `编辑资讯 #${a.id}` : '发布首页资讯 / 公告'}</h3>
+      <input type="hidden" id="artId" value="${a?.id || ''}">
+      <label>标题<input id="artTitle" value="${esc(a?.title || '')}" placeholder="例如：冬季救助物资募集公告"></label>
+      <div class="drow"><label>分类<input id="artCategory" value="${esc(a?.category || '平台公告')}"></label><label>阅读分钟<input id="artReadMin" type="number" min="1" value="${a?.read_min || 5}"></label></div>
+      <label>摘要<textarea id="artSummary" placeholder="首页资讯列表展示的一段话">${esc(a?.summary || '')}</textarea></label>
+      <label>正文<textarea id="artBody" placeholder="资讯详情正文">${esc(a?.body || a?.content || '')}</textarea></label>
+      <label>封面图（可选）<input type="file" id="artCoverFile" accept="image/*"><input type="hidden" id="artCover" value="${esc(a?.cover || '')}"></label>
+      <div id="artCoverPreview" class="media-preview">${a?.cover ? `<span class="media-chip"><img src="${ph(a.cover)}" alt=""></span>` : ''}</div>
+      <div class="drow"><label class="ck"><input type="checkbox" class="sw" id="artTop" ${a?.top ? 'checked' : ''}>置顶</label><label>状态<select id="artStatus"><option value="published" ${a?.status !== 'draft' ? 'selected' : ''}>发布</option><option value="draft" ${a?.status === 'draft' ? 'selected' : ''}>草稿</option></select></label></div>
+      <div class="drow"><button class="btn" id="saveArticle" type="submit">${a ? '保存修改' : '发布资讯'}</button><button class="btn ghost" id="resetArticle" type="button">清空表单</button></div>
+    </form>
+  </div>
+  <div class="panel" style="margin-top:20px"><h3>已发布 / 草稿资讯</h3><div class="cms-list">${S.adminArticles.map(x => `<article><div><b>${x.top ? '【置顶】' : ''}${esc(x.title)}</b><p>${esc(x.summary || x.body || '')}</p><span class="meta">${esc(x.category)} · ${x.status === 'published' ? '已发布' : '草稿'} · ${x.views || 0} 阅读</span></div><span class="rowacts"><button class="btn ghost sm" data-art-edit="${x.id}">编辑</button><button class="btn danger sm" data-art-del="${x.id}">删除</button></span></article>`).join('') || '<div class="empty">暂无资讯</div>'}</div></div>
+  </section>`;
+}
+const VIEWS = { home: vHome, animals: vAnimals, animal: vDetail, match: vMatch, science: vScience, article: vArticle, news: vNews, profile: vProfile, myapps: vMyApps, leads: vLeads, organimal: vOrgAnimal, orgapps: vOrgApps, review: vReview, cms: vCms, stats: vStats };
 
 /* ---------- 渲染 / 动效 ---------- */
 let root = null;
@@ -1298,7 +1527,18 @@ function bind() {
   on('[data-logout]', 'click', doLogout);
   on('[data-acc]', 'click', e => doLogin(e.currentTarget.dataset.acc));
   on('[data-claim]', 'click', e => claim(S.leads.find(l => l.id === +e.currentTarget.dataset.claim)));
-  on('#pubAnimal', 'click', () => publishAnimal({ name: val('aName'), species: val('aSpecies'), breed: val('aBreed'), age: val('aAge'), gender: val('aGender'), size: val('aSize'), city: val('aCity'), care_level: val('aCare'), monthly_cost: +val('aCost'), tags: val('aTags').split(',').map(x => x.trim()).filter(Boolean), neutered: ck('aNeutered'), vaccinated: ck('aVaccinated'), health: val('aHealth'), descr: val('aDescr') }));
+  on('#pubAnimal', 'click', () => publishAnimal({ name: val('aName'), species: val('aSpecies'), breed: val('aBreed'), age: val('aAge'), gender: val('aGender'), size: val('aSize'), city: val('aCity'), care_level: val('aCare'), monthly_cost: +val('aCost'), tags: val('aTags').split(',').map(x => x.trim()).filter(Boolean), neutered: ck('aNeutered'), vaccinated: ck('aVaccinated'), health: val('aHealth'), descr: val('aDescr'), photo: S.publishMedia.photo, photos: S.publishMedia.photos, video_url: S.publishMedia.video_url }));
+  on('#aPhotos', 'change', e => uploadAnimalPhotos(e.target.files));
+  on('#aVideo', 'change', e => uploadAnimalVideo(e.target.files?.[0]));
+  on('[data-remove-photo]', 'click', e => removeAnimalPhoto(+e.currentTarget.dataset.removePhoto));
+  on('[data-remove-video]', 'click', removeAnimalVideo);
+  on('[data-gallery-photo]', 'click', e => switchGalleryPhoto(e.currentTarget.dataset.galleryPhoto));
+  on('#homeForm', 'submit', saveHomeContent);
+  on('#articleForm', 'submit', saveArticle);
+  on('#resetArticle', 'click', resetArticleForm);
+  on('#artCoverFile', 'change', e => uploadArticleCover(e.target.files?.[0]));
+  on('[data-art-edit]', 'click', e => editArticle(+e.currentTarget.dataset.artEdit));
+  on('[data-art-del]', 'click', e => deleteArticle(+e.currentTarget.dataset.artDel));
   on('[data-trans]', 'click', e => {
     const ap = S.orgapps.find(a => a.id === +e.currentTarget.dataset.trans);
     if (!ap) return;
@@ -1334,7 +1574,7 @@ async function go(r) {
     const jobs = [];
     if (S.uid) jobs.push(loadNotifs().catch(() => {}));
     const loaders = {
-      home: () => Promise.all([loadCounts(), loadAnimals(), loadArticles()]),
+      home: () => Promise.all([loadCounts(), loadAnimals(), loadArticles(), loadSiteContent()]),
       animals: loadAnimals,
       match: loadMatch,
       profile: loadProfile,
@@ -1346,6 +1586,10 @@ async function go(r) {
       science: loadArticles,
       orgapps: loadOrgApps,
       review: loadReviews,
+      cms: async () => {
+        if (!S.all.length) await loadAnimals();
+        await Promise.all([loadSiteContent(), loadAdminArticles()]);
+      },
       stats: loadStats
     };
     if (loaders[r]) jobs.push(Promise.resolve().then(loaders[r]));

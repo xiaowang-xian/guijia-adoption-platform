@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from collections.abc import Iterator
@@ -48,13 +49,41 @@ def _apply_alter_script(conn: sqlite3.Connection, sql_path) -> None:
             conn.execute(statement)
 
 
-def init_db(seed_demo: bool = True, seed_real_data: bool = True) -> None:
+DEFAULT_HOME_CONTENT = {
+    "kicker": "ADOPT · DON'T SHOP — VOL.07",
+    "title_line1": "给流浪的它，\n一个",
+    "title_accent": "家",
+    "title_line2": "。",
+    "subtitle": "真实救助档案 · 七维加权智能匹配 · 先审后发全程可追溯。我们用设计与算法，让每一次领养都透明、高效、有温度。",
+    "primary_cta": "浏览待领养",
+    "secondary_cta": "智能匹配",
+    "notice": "",
+    "featured_animal_id": None,
+}
+
+
+def seed_site_content(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "INSERT OR IGNORE INTO site_content(key, value) VALUES('home', ?)",
+        (json.dumps(DEFAULT_HOME_CONTENT, ensure_ascii=False),),
+    )
+
+
+def ensure_schema() -> None:
     conn = connect()
     try:
         conn.executescript((BASE_DIR / "schema.sql").read_text(encoding="utf-8"))
         _apply_alter_script(conn, BASE_DIR / "alter.sql")
+        seed_site_content(conn)
         conn.commit()
+    finally:
+        conn.close()
 
+
+def init_db(seed_demo: bool = True, seed_real_data: bool = True) -> None:
+    ensure_schema()
+    conn = connect()
+    try:
         animal_count = conn.execute("SELECT COUNT(*) AS c FROM animal").fetchone()["c"]
         seed_real = BASE_DIR / "seed_real.sql"
         if seed_real_data and animal_count == 0 and seed_real.exists():

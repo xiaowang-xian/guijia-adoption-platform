@@ -35,11 +35,42 @@ def animal_size(animal: dict[str, Any]) -> str:
     return "中型"
 
 
+def media_url(path: Any) -> str | None:
+    value = str(path or "").strip()
+    if not value:
+        return None
+    if value.startswith(("http://", "https://", "data:", "/uploads/", "/static/")):
+        return value
+    return f"/static/{value}"
+
+
+def parse_media_list(value: Any) -> list[str]:
+    try:
+        parsed = json.loads(value or "[]")
+    except (TypeError, json.JSONDecodeError):
+        parsed = []
+    if not isinstance(parsed, list):
+        return []
+    urls = []
+    for item in parsed:
+        url = media_url(item)
+        if url:
+            urls.append(url)
+    return urls
+
+
 def serialize_animal(row: sqlite3.Row) -> dict[str, Any]:
     animal = dict(row)
     animal["tags"] = parse_tags(animal.get("tags"))
-    photo = animal.get("photo") or ""
-    animal["photo_url"] = f"/static/{photo}" if photo else None
+    photos = parse_media_list(animal.get("photos"))
+    cover = media_url(animal.get("photo"))
+    if not cover and photos:
+        cover = photos[0]
+    if cover and not animal.get("photo"):
+        animal["photo"] = cover
+    animal["photo_url"] = cover
+    animal["photos"] = photos or ([cover] if cover else [])
+    animal["video_url"] = media_url(animal.get("video_url")) or ""
     return animal
 
 

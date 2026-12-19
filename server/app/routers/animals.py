@@ -28,6 +28,20 @@ class AnimalPublishPayload(BaseModel):
     size: str | None = Field(default="中型", max_length=32)
     neutered: bool = False
     vaccinated: bool = False
+    photo: str = Field(default="", max_length=500)
+    photos: list[str] = Field(default_factory=list, max_length=9)
+    video_url: str = Field(default="", max_length=500)
+
+
+def normalize_media_url(value: str | None) -> str:
+    url = (value or "").strip()
+    if not url:
+        return ""
+    if url.startswith(("/uploads/", "/static/")):
+        return url
+    if url.startswith(("http://", "https://")):
+        return url
+    raise HTTPException(status_code=400, detail="媒体地址无效，请重新上传")
 
 
 @router.get("")
@@ -76,6 +90,12 @@ def publish_animal(
     org_id = org["id"] if org else 1
     city = payload.city or (org["city"] if org else "西安")
 
+    photos = [normalize_media_url(url) for url in payload.photos if str(url or "").strip()]
+    photo = normalize_media_url(payload.photo) or (photos[0] if photos else "")
+    video_url = normalize_media_url(payload.video_url)
+    if not photo:
+        raise HTTPException(status_code=400, detail="请至少上传一张动物照片，便于管理员审核")
+
     health_parts = [
         payload.health or "",
         "已绝育" if payload.neutered else "待绝育",
@@ -85,8 +105,9 @@ def publish_animal(
         """
         INSERT INTO animal(
           org_id, name, species, breed, age, gender, city, care_level,
-          monthly_cost, tags, status, health, descr, size, neutered, vaccinated
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
+          monthly_cost, tags, status, health, descr, size, neutered, vaccinated,
+          photo, photos, video_url
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             org_id,
@@ -104,6 +125,9 @@ def publish_animal(
             payload.size,
             int(payload.neutered),
             int(payload.vaccinated),
+            photo,
+            json.dumps(photos, ensure_ascii=False),
+            video_url,
         ),
     )
     animal_id = cursor.lastrowid

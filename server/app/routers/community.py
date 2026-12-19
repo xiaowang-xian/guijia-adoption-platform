@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..database import get_db
 from ..security import current_user, require_roles
+from ..services import animal_service
 
 router = APIRouter(prefix="/api", tags=["资讯线索通知与审核"])
 
@@ -185,7 +186,30 @@ def list_reviews(
     rows = db.execute(
         "SELECT * FROM review_record WHERE status = 'pending' ORDER BY id"
     ).fetchall()
-    return [dict(row) for row in rows]
+    result = []
+    for row in rows:
+        item = dict(row)
+        target_type = row["target_type"]
+        target_id = row["target_id"]
+        if target_type == "animal":
+            target_row = db.execute(
+                "SELECT * FROM animal WHERE id = ?", (target_id,)
+            ).fetchone()
+            item["target"] = animal_service.serialize_animal(target_row) if target_row else None
+        elif target_type == "lead":
+            target_row = db.execute(
+                "SELECT * FROM rescue_lead WHERE id = ?", (target_id,)
+            ).fetchone()
+            item["target"] = dict(target_row) if target_row else None
+        elif target_type == "org":
+            target_row = db.execute(
+                "SELECT * FROM organization WHERE id = ?", (target_id,)
+            ).fetchone()
+            item["target"] = dict(target_row) if target_row else None
+        else:
+            item["target"] = None
+        result.append(item)
+    return result
 
 
 @router.post("/reviews/{review_id}/decision")

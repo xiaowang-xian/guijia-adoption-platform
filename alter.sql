@@ -10,3 +10,6 @@ ALTER TABLE app_user ADD COLUMN avatar INTEGER DEFAULT 0;
 ALTER TABLE adoption_application ADD COLUMN profile_snapshot TEXT;
 ALTER TABLE adoption_application ADD COLUMN reject_reason TEXT;
 ALTER TABLE animal ADD COLUMN size TEXT;
+ALTER TABLE animal ADD COLUMN photos TEXT DEFAULT '[]';
+ALTER TABLE animal ADD COLUMN video_url TEXT DEFAULT '';
+ALTER TABLE article ADD COLUMN summary TEXT DEFAULT '';

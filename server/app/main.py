@@ -1,13 +1,24 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
-from .routers import animals, applications, auth, community, profiles
+from .database import ensure_schema
+from .routers import animals, applications, auth, community, content, profiles, uploads
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    ensure_schema()
+    yield
+
+
+app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -22,6 +33,11 @@ app.include_router(profiles.router)
 app.include_router(animals.router)
 app.include_router(applications.router)
 app.include_router(community.router)
+app.include_router(content.router)
+app.include_router(uploads.router)
+
+settings.upload_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
 
 if settings.static_dir.exists():
     app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")

@@ -16,7 +16,9 @@ export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 export function assetUrl(path) {
   if (!path) return '';
   if (/^(https?:|data:|blob:)/i.test(path)) return path;
-  const normalized = String(path).replace(/^assets\//, '').replace(/^\/?static\//, '');
+  const value = String(path);
+  if (value.startsWith('/uploads/')) return `${API_BASE}${value}`;
+  const normalized = value.replace(/^assets\//, '').replace(/^\/?static\//, '');
   return `${API_BASE}/static/${normalized}`;
 }
 
@@ -68,4 +70,6 @@ export const api = {
   get: (path, params) => request(`${path}${buildQuery(params)}`),
   post: (path, body) => request(path, { method: 'POST', body }),
   put: (path, body) => request(path, { method: 'PUT', body }),
+  delete: path => request(path, { method: 'DELETE' }),
+  upload: (path, formData) => request(path, { method: 'POST', body: formData }),
 };
