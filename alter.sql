@@ -13,3 +13,6 @@ ALTER TABLE animal ADD COLUMN size TEXT;
 ALTER TABLE animal ADD COLUMN photos TEXT DEFAULT '[]';
 ALTER TABLE animal ADD COLUMN video_url TEXT DEFAULT '';
 ALTER TABLE article ADD COLUMN summary TEXT DEFAULT '';
+ALTER TABLE adoption_application ADD COLUMN adopted_at TEXT;
+ALTER TABLE adoption_application ADD COLUMN last_followup_at TEXT;
+ALTER TABLE adoption_application ADD COLUMN next_followup_at TEXT;

@@ -158,6 +158,56 @@ def list_messages(db: sqlite3.Connection, application_id: int) -> list[dict[str,
     return [dict(row) for row in rows]
 
 
+def followup_tasks(db: sqlite3.Connection, user: dict[str, Any]) -> list[dict[str, Any]]:
+    if user.get("role") not in {"org", "admin"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="仅机构或管理员可查看回访待办")
+
+    rows = db.execute(
+        """
+        SELECT a.id, a.user_id, a.animal_id, a.status, a.created_at,
+               a.adopted_at, a.last_followup_at, a.next_followup_at,
+               an.name AS animal_name, an.photo AS animal_photo,
+               u.nickname AS applicant_name,
+               lf.result AS latest_result,
+               lf.content AS latest_content,
+               COALESCE(
+                   a.next_followup_at,
+                   datetime(lf.created_at, '+30 days'),
+                   datetime(a.adopted_at, '+7 days'),
+                   datetime(a.created_at, '+30 days')
+               ) AS due_at,
+               CASE
+                   WHEN COALESCE(
+                       a.next_followup_at,
+                       datetime(lf.created_at, '+30 days'),
+                       datetime(a.adopted_at, '+7 days'),
+                       datetime(a.created_at, '+30 days')
+                   ) <= CURRENT_TIMESTAMP THEN 'overdue'
+                   WHEN COALESCE(
+                       a.next_followup_at,
+                       datetime(lf.created_at, '+30 days'),
+                       datetime(a.adopted_at, '+7 days'),
+                       datetime(a.created_at, '+30 days')
+                   ) <= datetime(CURRENT_TIMESTAMP, '+3 days') THEN 'due_soon'
+                   ELSE 'scheduled'
+               END AS urgency
+        FROM adoption_application a
+        LEFT JOIN animal an ON an.id = a.animal_id
+        LEFT JOIN app_user u ON u.user_id = a.user_id
+        LEFT JOIN application_record lf ON lf.id = (
+            SELECT r.id
+            FROM application_record r
+            WHERE r.application_id = a.id AND r.type = 'followup'
+            ORDER BY r.id DESC
+            LIMIT 1
+        )
+        WHERE a.status IN ('adopted', 'followup')
+        ORDER BY (urgency = 'scheduled'), due_at ASC, a.id DESC
+        """
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def collaboration_detail(
     db: sqlite3.Connection,
     application_id: int,
@@ -202,6 +252,17 @@ def add_record(
             user.get("nickname") or "机构老师",
         ),
     )
+    if record_type == "followup" and application["status"] in {"adopted", "followup"}:
+        db.execute(
+            """
+            UPDATE adoption_application
+            SET last_followup_at = CURRENT_TIMESTAMP,
+                next_followup_at = datetime(CURRENT_TIMESTAMP, '+30 days')
+            WHERE id = ?
+            """,
+            (application_id,),
+        )
+
     _notify(db, application["user_id"], "application_record", application_id)
     db.commit()
     row = db.execute("SELECT * FROM application_record WHERE id = ?", (cursor.lastrowid,)).fetchone()

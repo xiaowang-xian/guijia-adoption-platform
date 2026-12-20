@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS animal(id INTEGER PRIMARY KEY AUTOINCREMENT, org_id I
 CREATE TABLE IF NOT EXISTS rescue_lead(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, category TEXT, urgency TEXT, city TEXT, address TEXT,
   descr TEXT, status TEXT DEFAULT 'pending', org_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS adoption_application(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, animal_id INTEGER, reason TEXT,
-  status TEXT DEFAULT 'submitted', resubmit_count INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+  status TEXT DEFAULT 'submitted', resubmit_count INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  adopted_at TEXT, last_followup_at TEXT, next_followup_at TEXT);
 CREATE TABLE IF NOT EXISTS review_record(id INTEGER PRIMARY KEY AUTOINCREMENT, target_type TEXT, target_id INTEGER, status TEXT DEFAULT 'pending', reason TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS article(id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT, title TEXT, content TEXT, top INTEGER DEFAULT 0, status TEXT DEFAULT 'published', views INTEGER DEFAULT 0, summary TEXT DEFAULT '', cover TEXT DEFAULT '', read_min INTEGER DEFAULT 5, body TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS site_content(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);

@@ -228,8 +228,26 @@ def transition_application(
             collaboration_service.ensure_agreement(db, application_id)
         elif next_status == "adopted":
             db.execute(
+                """
+                UPDATE adoption_application
+                SET adopted_at = CURRENT_TIMESTAMP,
+                    next_followup_at = datetime(CURRENT_TIMESTAMP, '+7 days')
+                WHERE id = ?
+                """,
+                (application_id,),
+            )
+            db.execute(
                 "UPDATE animal SET status = 'adopted' WHERE id = ?",
                 (application["animal_id"],),
+            )
+        elif next_status == "followup":
+            db.execute(
+                """
+                UPDATE adoption_application
+                SET next_followup_at = datetime(CURRENT_TIMESTAMP, '+30 days')
+                WHERE id = ?
+                """,
+                (application_id,),
             )
         event = f"application_{next_status}"
 

@@ -93,6 +93,57 @@ def test_agreement_records_messages_and_permissions(client, db):
     assert citizen_record.status_code == 403
 
 
+def test_followup_tasks_and_reschedule_after_record(client, db):
+    make_user(db, "citizen-1", "citizen", "市民甲")
+    make_user(db, "org-1", "org", "救助站")
+    make_animal(db, 3, "回访猫", "猫")
+    make_profile(db, "citizen-1")
+
+    citizen_headers = auth_headers("citizen-1", "citizen")
+    org_headers = auth_headers("org-1", "org")
+
+    created = client.post(
+        "/api/applications",
+        json={"animal_id": 3, "reason": "愿意接受回访"},
+        headers=citizen_headers,
+    )
+    app_id = created.json()["id"]
+    advance_to_signing(client, app_id, org_headers)
+
+    adopted = client.post(
+        f"/api/applications/{app_id}/transition",
+        json={"action": "approve"},
+        headers=org_headers,
+    )
+    assert adopted.status_code == 200, adopted.text
+    assert adopted.json()["status"] == "adopted"
+    assert adopted.json()["adopted_at"]
+    assert adopted.json()["next_followup_at"]
+
+    tasks = client.get("/api/applications/followups/tasks", headers=org_headers)
+    assert tasks.status_code == 200, tasks.text
+    task = next(item for item in tasks.json() if item["id"] == app_id)
+    assert task["animal_name"] == "回访猫"
+    assert task["urgency"] in {"scheduled", "due_soon", "overdue"}
+    assert task["due_at"]
+
+    record = client.post(
+        f"/api/applications/{app_id}/records",
+        json={"type": "followup", "result": "适应良好", "content": "猫咪已适应家庭环境，饮食排便正常。"},
+        headers=org_headers,
+    )
+    assert record.status_code == 201, record.text
+
+    tasks_after = client.get("/api/applications/followups/tasks", headers=org_headers)
+    task_after = next(item for item in tasks_after.json() if item["id"] == app_id)
+    assert task_after["last_followup_at"]
+    assert task_after["latest_result"] == "适应良好"
+    assert task_after["next_followup_at"] > task_after["last_followup_at"]
+
+    forbidden = client.get("/api/applications/followups/tasks", headers=citizen_headers)
+    assert forbidden.status_code == 403
+
+
 def test_agreement_not_created_before_signing(client, db):
     make_user(db, "citizen-1", "citizen")
     make_animal(db, 2, "早期申请猫", "猫")

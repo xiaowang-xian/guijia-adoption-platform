@@ -70,7 +70,7 @@ const one = async (s, a) => (await execute(s, a))[0] || null;
 /* ---------- 状态 ---------- */
 const DEFAULT_HOME = { kicker: 'ADOPT · DON\'T SHOP — VOL.07', title_line1: '给流浪的它，\n一个', title_accent: '家', title_line2: '。', subtitle: '真实救助档案 · 七维加权智能匹配 · 先审后发全程可追溯。我们用设计与算法，让每一次领养都透明、高效、有温度。', primary_cta: '浏览待领养', secondary_cta: '智能匹配', notice: '', featured_animal_id: null };
 const emptyPublishMedia = () => ({ photo: '', photos: [], video_url: '', uploading: false });
-const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, profileLoaded: false, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, home: { ...DEFAULT_HOME }, adminArticles: [], editingArticleId: null, publishMedia: emptyPublishMedia(), collab: {}, collabLoading: {}, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0, routeLoaded: {}, moreOpen: false, routeBlocked: false, guardPortal: '' };
+const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, profileLoaded: false, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, home: { ...DEFAULT_HOME }, adminArticles: [], editingArticleId: null, publishMedia: emptyPublishMedia(), collab: {}, collabLoading: {}, followups: [], collabDirty: false, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0, routeLoaded: {}, moreOpen: false, routeBlocked: false, guardPortal: '' };
 const FLOW = { submitted: 'first_passed', first_passed: 'interview', interview: 'home_check', home_check: 'signing', signing: 'adopted', adopted: 'followup', followup: 'archived' };
 const FAV_KEY = 'gj_favs';
 const FAV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
@@ -416,7 +416,12 @@ async function loadAdminArticles() {
 }
 async function loadOrgApps() {
   if (API_MODE) {
-    S.orgapps = await api.get('/applications');
+    const [apps, tasks] = await Promise.all([
+      api.get('/applications'),
+      api.get('/applications/followups/tasks').catch(() => []),
+    ]);
+    S.orgapps = apps;
+    S.followups = Array.isArray(tasks) ? tasks : [];
     return;
   }
   if (!S.all.length) await loadAnimals();
@@ -770,7 +775,7 @@ function collabAgreementHTML(data, staff) {
     return `<section class="collab-block"><h4>领养协议</h4><div class="collab-empty">申请推进到「签约」阶段后，系统会自动生成协议文本。</div></section>`;
   }
   return `<section class="collab-block agreement">
-    <div class="collab-title"><h4>领养协议 ${a.status === 'signed' ? '<span class="st adopted">双方已签署</span>' : '<span class="st signing">待签署</span>'}</h4><span class="meta">${esc(a.template_version || 'v1')}</span></div>
+    <div class="collab-title"><h4>领养协议 ${a.status === 'signed' ? '<span class="st adopted">双方已签署</span>' : '<span class="st signing">待签署</span>'}</h4><span class="collab-title-actions"><span class="meta">${esc(a.template_version || 'v1')}</span><button class="btn ghost sm" type="button" data-collab-print>打印 / 另存 PDF</button></span></div>
     <pre class="agreement-text">${esc(a.content)}</pre>
     <div class="sign-grid">
       <div><b>领养人</b><span>${a.citizen_signature ? `${esc(a.citizen_signature)} · ${esc(a.citizen_signed_at || '')}` : '尚未签署'}</span></div>
@@ -823,6 +828,9 @@ function collabHTML(id, staff) {
 function bindCollabActions(id, staff) {
   const root = document.getElementById('collabBody');
   if (!root) return;
+  root.querySelectorAll('[data-collab-print]').forEach(b => {
+    b.onclick = () => printAgreement(id);
+  });
   root.querySelectorAll('[data-collab-sign]').forEach(b => {
     b.onclick = async () => {
       b.disabled = true;
@@ -840,10 +848,12 @@ function bindCollabActions(id, staff) {
     const btn = e.submitter || recordForm.querySelector('button[type="submit"]');
     if (btn) btn.disabled = true;
     try {
+      const recordType = val('recordType');
       await api.post(`/applications/${id}/records`, {
-        type: val('recordType'), result: val('recordResult'), content
+        type: recordType, result: val('recordResult'), content
       });
-      await refreshCollab(id); paintCollab(id, staff); toast('跟进记录已保存');
+      if (staff && recordType === 'followup') S.collabDirty = true;
+      await refreshCollab(id); paintCollab(id, staff); toast('跟进记录已保存，回访计划已更新');
     } catch (err) {
       if (btn) btn.disabled = false;
       toast(err.message || '保存记录失败', 'err');
@@ -871,9 +881,37 @@ function paintCollab(id, staff) {
   body.innerHTML = collabHTML(id, staff);
   bindCollabActions(id, staff);
 }
+function printAgreement(id) {
+  const agreement = S.collab[id]?.agreement;
+  if (!agreement) return toast('协议尚未生成', 'err');
+  const win = window.open('', '_blank', 'width=900,height=1000');
+  if (!win) return toast('浏览器拦截了打印窗口，请允许弹出窗口', 'err');
+  const signedText = value => value ? esc(value) : '未签署';
+  win.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>领养协议 #${id}</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;padding:42px;color:#1f2d27;font-family:"Microsoft YaHei","PingFang SC",sans-serif;line-height:1.9}
+    h1{text-align:center;font-size:26px;margin:0 0 8px;letter-spacing:3px}.no{text-align:center;color:#667;font-size:13px;margin-bottom:28px}
+    pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px;margin:0 0 34px}
+    .sign{display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:42px;font-size:14px}
+    .sign div{border-top:1px solid #333;padding-top:10px}.sign b{display:block;margin-bottom:8px}
+    .tip{margin-top:34px;color:#778;font-size:12px;text-align:center}
+    @media print{body{padding:24px} .tip{display:none}}
+  </style></head><body>
+  <h1>流浪动物领养协议</h1><div class="no">申请编号 #${id} · ${esc(agreement.template_version || 'v1')}</div>
+  <pre>${esc(agreement.content)}</pre>
+  <div class="sign">
+    <div><b>领养人签署：${signedText(agreement.citizen_signature)}</b>${esc(agreement.citizen_signed_at || '')}</div>
+    <div><b>机构签署：${signedText(agreement.org_signature)}</b>${esc(agreement.org_signed_at || '')}</div>
+  </div>
+  <div class="tip">在打印对话框中选择“另存为 PDF”即可导出。</div>
+  <script>window.onload=function(){setTimeout(function(){window.focus();window.print();},250);};<\/script>
+  </body></html>`);
+  win.document.close();
+}
 async function openCollabDialog(id, source) {
   if (!API_MODE) return toast('当前本地演示模式未启用协同记录表', 'err');
   const staff = source === 'org';
+  S.collabDirty = false;
   const app = (staff ? S.orgapps : S.myapps).find(x => x.id === id);
   const title = app?.animal?.name || app?.animal_name || `申请 #${id}`;
   openDlg(`<div class="collab-dialog">
@@ -881,7 +919,13 @@ async function openCollabDialog(id, source) {
     <div id="collabBody" data-app-id="${id}">${collabHTML(id, staff)}</div>
     <div class="drow"><button class="btn ghost" id="dClose">关闭</button></div>
   </div>`);
-  $('dClose').onclick = closeDlg;
+  $('dClose').onclick = () => {
+    closeDlg();
+    if (staff && S.collabDirty) {
+      S.collabDirty = false;
+      go('orgapps');
+    }
+  };
   bindCollabActions(id, staff);
   try {
     await refreshCollab(id);
@@ -1437,7 +1481,31 @@ function openOrgAppDetail(id) {
     else trans(a, act);
   });
 }
+function followupDate(value) { return value ? String(value).replace('T', ' ').slice(0, 10) : '待安排'; }
+function followupPanelHTML() {
+  const tasks = S.followups || [];
+  if (!tasks.length) return '';
+  const meta = {
+    overdue: ['已逾期', 'danger'],
+    due_soon: ['3天内到期', 'warn'],
+    scheduled: ['已排期', 'ok'],
+  };
+  return `<section class="panel followup-panel" id="followupPanel">
+    <div class="followup-head"><div><h3>领养回访待办</h3><p>首次回访默认在领养后 7 天；每次登记回访后自动顺延 30 天。</p></div><b>${tasks.length}</b></div>
+    <div class="followup-list">${tasks.map(t => {
+      const [label, tone] = meta[t.urgency] || meta.scheduled;
+      const photo = t.animal_photo || t.photo;
+      return `<article class="followup-item ${t.urgency}">
+        ${photo ? `<img src="${ph(photo)}" alt="">` : `<span class="athumb sm">${PAW}</span>`}
+        <div class="followup-main"><b>${esc(t.animal_name || `动物 #${t.animal_id}`)}</b><span>${esc(t.applicant_name || t.user_id)} · #${t.id}</span><p>${esc(t.latest_result || (t.last_followup_at ? '已完成回访' : '等待首次回访'))}</p></div>
+        <div class="followup-date"><em class="fu-badge ${tone}">${label}</em><b>${followupDate(t.due_at)}</b><span>上次：${followupDate(t.last_followup_at)}</span></div>
+        <button class="btn sm" type="button" data-org-collab="${t.id}">登记回访</button>
+      </article>`;
+    }).join('')}</div>
+  </section>`;
+}
 function vOrgApps() { return `<section class="sec"><span class="idx">PROCESS</span><h2>领养申请处理</h2>
+  ${followupPanelHTML()}
   <div class="panel" style="margin-top:20px"><table class="orgtable"><thead><tr><th>编号</th><th>动物</th><th>申请人</th><th>城市</th><th>状态</th><th>提交时间</th><th>操作</th></tr></thead>
   <tbody>${S.orgapps.map(a => `<tr>
     <td>#${a.id}</td>

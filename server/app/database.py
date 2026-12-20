@@ -89,6 +89,10 @@ def ensure_schema() -> None:
     try:
         conn.executescript((BASE_DIR / "schema.sql").read_text(encoding="utf-8"))
         _apply_alter_script(conn, BASE_DIR / "alter.sql")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_app_followup_due "
+            "ON adoption_application(status, next_followup_at)"
+        )
         seed_site_content(conn)
         backfill_article_summaries(conn)
         conn.commit()

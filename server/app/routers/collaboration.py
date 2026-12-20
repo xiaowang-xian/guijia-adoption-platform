@@ -14,6 +14,14 @@ from ..services import collaboration_service
 router = APIRouter(prefix="/api/applications", tags=["申请协同记录"])
 
 
+@router.get("/followups/tasks")
+def get_followup_tasks(
+    db: sqlite3.Connection = Depends(get_db),
+    user: dict = Depends(current_user),
+):
+    return collaboration_service.followup_tasks(db, user)
+
+
 @router.get("/{application_id}/collaboration")
 def get_collaboration(
     application_id: int,
