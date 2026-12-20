@@ -41,6 +41,20 @@ class ApplicationTransition(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+class ApplicationRecordCreate(BaseModel):
+    type: Literal["interview", "home_check", "signing", "followup", "general"] = "followup"
+    result: str | None = Field(default=None, max_length=200)
+    content: str = Field(min_length=1, max_length=1000)
+
+
+class ApplicationMessageCreate(BaseModel):
+    content: str = Field(min_length=1, max_length=1000)
+
+
+class AgreementSignRequest(BaseModel):
+    signature: str | None = Field(default=None, max_length=64)
+
+
 class ApplicationOut(BaseModel):
     id: int
     user_id: str

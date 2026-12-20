@@ -69,12 +69,28 @@ def seed_site_content(conn: sqlite3.Connection) -> None:
     )
 
 
+def backfill_article_summaries(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        UPDATE article
+        SET summary = substr(
+            replace(replace(trim(coalesce(NULLIF(body, ''), content)), char(13), ' '), char(10), ' '),
+            1,
+            120
+        )
+        WHERE trim(coalesce(summary, '')) = ''
+          AND trim(coalesce(body, content, '')) <> ''
+        """
+    )
+
+
 def ensure_schema() -> None:
     conn = connect()
     try:
         conn.executescript((BASE_DIR / "schema.sql").read_text(encoding="utf-8"))
         _apply_alter_script(conn, BASE_DIR / "alter.sql")
         seed_site_content(conn)
+        backfill_article_summaries(conn)
         conn.commit()
     finally:
         conn.close()

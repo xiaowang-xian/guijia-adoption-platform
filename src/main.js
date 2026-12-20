@@ -70,7 +70,7 @@ const one = async (s, a) => (await execute(s, a))[0] || null;
 /* ---------- 状态 ---------- */
 const DEFAULT_HOME = { kicker: 'ADOPT · DON\'T SHOP — VOL.07', title_line1: '给流浪的它，\n一个', title_accent: '家', title_line2: '。', subtitle: '真实救助档案 · 七维加权智能匹配 · 先审后发全程可追溯。我们用设计与算法，让每一次领养都透明、高效、有温度。', primary_cta: '浏览待领养', secondary_cta: '智能匹配', notice: '', featured_animal_id: null };
 const emptyPublishMedia = () => ({ photo: '', photos: [], video_url: '', uploading: false });
-const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, profileLoaded: false, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, home: { ...DEFAULT_HOME }, adminArticles: [], editingArticleId: null, publishMedia: emptyPublishMedia(), role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0, routeLoaded: {}, moreOpen: false };
+const S = { route: 'home', animals: [], all: [], filter: { species: '', city: '', gender: '', care: '', neutered: '', vaccinated: '', size: '', window: '' }, q: '', favOnly: false, compare: [], detail: null, detailOrg: null, match: null, profile: null, profileLoaded: false, myapps: [], leads: [], articles: [], sciCat: '', sciQ: '', article: null, orgapps: [], reviews: [], stats: null, home: { ...DEFAULT_HOME }, adminArticles: [], editingArticleId: null, publishMedia: emptyPublishMedia(), collab: {}, collabLoading: {}, role: 'none', nickname: '', toast: null, counts: null, uid: null, avatar: 0, accounts: [], amenu: false, nopen: false, notifs: [], unread: 0, routeLoaded: {}, moreOpen: false, routeBlocked: false, guardPortal: '' };
 const FLOW = { submitted: 'first_passed', first_passed: 'interview', interview: 'home_check', home_check: 'signing', signing: 'adopted', adopted: 'followup', followup: 'archived' };
 const FAV_KEY = 'gj_favs';
 const FAV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.3-9C1.4 8.3 3.2 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3 3.2 0 5 3.3 3.7 6.5-1.8 4.3-9.3 9-9.3 9z"/></svg>';
@@ -526,6 +526,18 @@ async function doLogin(id) {
 }
 const portOkFor = (role, r) => r === 'citizen' ? true : r === 'org' ? ['org', 'admin'].includes(role) : role === 'admin';
 const portOk = r => portOkFor(S.role, r);
+function routeAccess(r) {
+  if (['organimal', 'orgapps', 'stats'].includes(r)) {
+    return portOkFor(S.role, 'org') ? { ok: true } : { ok: false, portal: 'org' };
+  }
+  if (['review', 'cms'].includes(r)) {
+    return portOkFor(S.role, 'admin') ? { ok: true } : { ok: false, portal: 'admin' };
+  }
+  if (['match', 'profile', 'myapps'].includes(r) && !S.uid) {
+    return { ok: false, login: true };
+  }
+  return { ok: true };
+}
 function openPortDialog(r) {
   const need = { org: '机构', admin: '管理员' }[r];
   const match = S.accounts.filter(a => portOkFor(a.role, r));
@@ -625,6 +637,9 @@ const NOTIF_META = {
   application_signing: ['进入签约环节', '动物将为你保留，准备领养协议与材料', '#/myapps'],
   application_adopted: ['领养成功', '欢迎给它一个真正的家，记得按时回访', '#/myapps'],
   application_rejected: ['申请未通过', '可查看原因，完善资料后重新提交', '#/myapps'],
+  application_record: ['申请有新的跟进记录', '机构更新了面谈、家访或回访信息', '#/myapps'],
+  application_message: ['申请留言有新回复', '可在申请详情中继续沟通', '#/myapps'],
+  agreement_signed: ['领养协议签署更新', '协议双方签署状态已更新', '#/myapps'],
   lead_claimed: ['求助线索已被认领', '救助机构会尽快联系你核实情况', '#/leads']
 };
 async function loadNotifs() {
@@ -737,6 +752,146 @@ function openWithdrawDialog(ap) {
   openDlg(`<h3>撤回申请 #${ap.id}</h3><div class="dsub">撤回后机构将停止处理，之后可重新提交。</div><div class="drow"><button class="btn ghost" id="dCancel">再想想</button><button class="btn" id="dOk">确认撤回</button></div>`);
   $('dCancel').onclick = closeDlg;
   $('dOk').onclick = () => { closeDlg(); withdrawApp(ap.id); };
+}
+
+const RECORD_TYPE_OPTIONS = [
+  ['interview', '面谈记录'], ['home_check', '家访记录'], ['signing', '签约记录'],
+  ['followup', '回访记录'], ['general', '其他跟进']
+];
+async function refreshCollab(id) {
+  if (!API_MODE) throw new Error('协同记录需要 FastAPI 后端模式');
+  const data = await api.get(`/applications/${id}/collaboration`);
+  S.collab[id] = data;
+  return data;
+}
+function collabAgreementHTML(data, staff) {
+  const a = data.agreement;
+  if (!a) {
+    return `<section class="collab-block"><h4>领养协议</h4><div class="collab-empty">申请推进到「签约」阶段后，系统会自动生成协议文本。</div></section>`;
+  }
+  return `<section class="collab-block agreement">
+    <div class="collab-title"><h4>领养协议 ${a.status === 'signed' ? '<span class="st adopted">双方已签署</span>' : '<span class="st signing">待签署</span>'}</h4><span class="meta">${esc(a.template_version || 'v1')}</span></div>
+    <pre class="agreement-text">${esc(a.content)}</pre>
+    <div class="sign-grid">
+      <div><b>领养人</b><span>${a.citizen_signature ? `${esc(a.citizen_signature)} · ${esc(a.citizen_signed_at || '')}` : '尚未签署'}</span></div>
+      <div><b>机构确认</b><span>${a.org_signature ? `${esc(a.org_signature)} · ${esc(a.org_signed_at || '')}` : '尚未签署'}</span></div>
+    </div>
+    ${staff && !a.org_signed_at ? '<button class="btn sm" data-collab-sign="org">机构确认签署</button>' : ''}
+    ${!staff && !a.citizen_signed_at ? '<button class="btn sm" data-collab-sign="citizen">我已阅读并签署协议</button>' : ''}
+  </section>`;
+}
+function collabRecordsHTML(data, staff) {
+  const records = data.records || [];
+  return `<section class="collab-block">
+    <h4>家访 / 回访记录</h4>
+    <div class="record-list">${records.map(r => `<article>
+      <div class="record-head"><b>${esc(r.type_name || '跟进记录')}</b>${r.result ? `<span class="tag">${esc(r.result)}</span>` : ''}<time>${esc(r.created_at || '')}</time></div>
+      <p>${esc(r.content)}</p><span class="meta">记录人：${esc(r.staff_name || '机构')}</span>
+    </article>`).join('') || '<div class="collab-empty">暂无面谈、家访或回访记录。</div>'}</div>
+    ${staff ? `<form id="recordForm" class="record-form">
+      <div class="cms-pair">
+        <select id="recordType">${RECORD_TYPE_OPTIONS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+        <input id="recordResult" maxlength="20" placeholder="结论，如：通过 / 待整改">
+      </div>
+      <textarea id="recordContent" maxlength="1000" placeholder="填写家访情况、回访结果或跟进说明"></textarea>
+      <button class="btn sm" type="submit">添加跟进记录</button>
+    </form>` : ''}
+  </section>`;
+}
+function collabMessagesHTML(data) {
+  const messages = data.messages || [];
+  return `<section class="collab-block">
+    <h4>申请留言</h4>
+    <div class="msg-list">${messages.map(m => `<div class="msg ${m.sender_role === 'citizen' ? 'mine' : 'staff'}">
+      <div class="msg-meta"><b>${esc(m.sender_name || m.sender_role)}</b><time>${esc(m.created_at || '')}</time></div>
+      <p>${esc(m.content)}</p>
+    </div>`).join('') || '<div class="collab-empty">暂无留言，可在此沟通面谈、家访和材料准备事项。</div>'}</div>
+    <form id="messageForm" class="msg-form">
+      <textarea id="messageContent" maxlength="1000" placeholder="输入留言，提交后对方会收到通知"></textarea>
+      <button class="btn sm" type="submit">发送留言</button>
+    </form>
+  </section>`;
+}
+function collabHTML(id, staff) {
+  const data = S.collab[id];
+  if (!data) return '<div class="boot"><div class="spin"></div><p>正在加载协议与跟进记录…</p></div>';
+  return `<div class="collab-grid">
+    ${collabAgreementHTML(data, staff)}
+    <div class="collab-side">${collabRecordsHTML(data, staff)}${collabMessagesHTML(data)}</div>
+  </div>`;
+}
+function bindCollabActions(id, staff) {
+  const root = document.getElementById('collabBody');
+  if (!root) return;
+  root.querySelectorAll('[data-collab-sign]').forEach(b => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        await api.post(`/applications/${id}/agreement/sign`, { signature: '' });
+        await refreshCollab(id); paintCollab(id, staff); toast('签署状态已更新');
+      } catch (err) { b.disabled = false; toast(err.message || '签署失败', 'err'); }
+    };
+  });
+  const recordForm = root.querySelector('#recordForm');
+  if (recordForm) recordForm.onsubmit = async e => {
+    e.preventDefault();
+    const content = val('recordContent').trim();
+    if (!content) return toast('请填写记录内容', 'err');
+    const btn = e.submitter || recordForm.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    try {
+      await api.post(`/applications/${id}/records`, {
+        type: val('recordType'), result: val('recordResult'), content
+      });
+      await refreshCollab(id); paintCollab(id, staff); toast('跟进记录已保存');
+    } catch (err) {
+      if (btn) btn.disabled = false;
+      toast(err.message || '保存记录失败', 'err');
+    }
+  };
+  const messageForm = root.querySelector('#messageForm');
+  if (messageForm) messageForm.onsubmit = async e => {
+    e.preventDefault();
+    const content = val('messageContent').trim();
+    if (!content) return toast('请输入留言内容', 'err');
+    const btn = e.submitter || messageForm.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    try {
+      await api.post(`/applications/${id}/messages`, { content });
+      await refreshCollab(id); paintCollab(id, staff);
+    } catch (err) {
+      if (btn) btn.disabled = false;
+      toast(err.message || '发送失败', 'err');
+    }
+  };
+}
+function paintCollab(id, staff) {
+  const body = document.getElementById('collabBody');
+  if (!body || body.dataset.appId !== String(id)) return;
+  body.innerHTML = collabHTML(id, staff);
+  bindCollabActions(id, staff);
+}
+async function openCollabDialog(id, source) {
+  if (!API_MODE) return toast('当前本地演示模式未启用协同记录表', 'err');
+  const staff = source === 'org';
+  const app = (staff ? S.orgapps : S.myapps).find(x => x.id === id);
+  const title = app?.animal?.name || app?.animal_name || `申请 #${id}`;
+  openDlg(`<div class="collab-dialog">
+    <div class="ad-head"><div><span class="idx">APPLICATION #${id}</span><h3>${esc(title)} · 协同记录</h3></div>${app ? `<span class="st ${app.status}">${STATUS_NAME[app.status] || app.status}</span>` : ''}</div>
+    <div id="collabBody" data-app-id="${id}">${collabHTML(id, staff)}</div>
+    <div class="drow"><button class="btn ghost" id="dClose">关闭</button></div>
+  </div>`);
+  $('dClose').onclick = closeDlg;
+  bindCollabActions(id, staff);
+  try {
+    await refreshCollab(id);
+    paintCollab(id, staff);
+  } catch (err) {
+    const body = $('collabBody');
+    if (body && body.dataset.appId === String(id)) {
+      body.innerHTML = `<div class="collab-empty">${esc(err.message || '协同记录加载失败')}</div>`;
+    }
+  }
 }
 function openAppRejectDialog(ap) {
   openDlg(`<h3>驳回申请 #${ap.id}</h3><div class="dsub">${ap.animal?.name ? esc(ap.animal.name) : '动物 #' + ap.animal_id} · 驳回原因会展示给申请人</div>
@@ -955,7 +1110,7 @@ function radar(d) {
   const n = d.length, R = 78, cx = 95, cy = 92;
   const pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
   const grid = [0.25, 0.5, 0.75, 1].map(g => `<polygon points="${d.map((_, i) => pt(i, R * g).join(',')).join(' ')}" fill="none" stroke="#E0D8C8" stroke-width="1"/>`).join('');
-  const axes = d.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R).join(',')}" stroke="#E0D8C8" stroke-width="1"/>`).join('');
+  const axes = d.map((_, i) => { const [ex, ey] = pt(i, R); return `<line x1="${cx}" y1="${cy}" x2="${ex}" y2="${ey}" stroke="#E0D8C8" stroke-width="1"/>`; }).join('');
   const poly = d.map((x, i) => pt(i, R * x.score / 100).join(',')).join(' ');
   const labs = d.map((x, i) => { const [x2, y2] = pt(i, R + 15); return `<text x="${x2}" y="${y2}" font-size="9.5" fill="#7A857C" text-anchor="middle">${x.label}</text>`; }).join('');
   return `<svg class="radar" width="190" height="190" viewBox="0 0 190 190">${grid}${axes}<polygon points="${poly}" fill="rgba(47,158,110,.28)" stroke="#2F9E6E" stroke-width="2"/>${labs}</svg>`;
@@ -1199,7 +1354,7 @@ function appTimeline(a) {
 function appActions(a) {
   const early = ['submitted', 'first_passed', 'interview', 'home_check'].includes(a.status);
   const canResubmit = ['rejected', 'withdrawn'].includes(a.status) && (a.resubmit_count || 0) < 3;
-  return `<div class="aacts">${early ? `<button class="btn ghost sm" data-app-withdraw="${a.id}">撤回申请</button>` : ''}${canResubmit ? `<button class="btn sm" data-app-resubmit="${a.id}">重新提交</button>` : ''}</div>`;
+  return `<div class="aacts"><button class="btn ghost sm" data-app-collab="${a.id}">协议 / 跟进 / 留言</button>${early ? `<button class="btn ghost sm" data-app-withdraw="${a.id}">撤回申请</button>` : ''}${canResubmit ? `<button class="btn sm" data-app-resubmit="${a.id}">重新提交</button>` : ''}</div>`;
 }
 function vMyApps() {
   return `<section class="sec"><span class="idx">APPLICATIONS</span><h2>我的领养申请</h2>
@@ -1252,6 +1407,7 @@ function orgAppActions(a, compact = true) {
   const active = ['submitted', 'first_passed', 'interview', 'home_check', 'signing'].includes(a.status);
   return `<div class="rowacts">
     <button class="btn ghost sm" data-appdetail="${a.id}">详情</button>
+    <button class="btn ghost sm" data-org-collab="${a.id}">协议/记录</button>
     ${active && FLOW[a.status] ? `<button class="btn sm" data-trans="${a.id}" data-action="next">${STATUS_NAME[FLOW[a.status]] || '推进'}</button>` : ''}
     ${active ? `<button class="btn danger sm" data-trans="${a.id}" data-action="reject">驳回</button>` : ''}
     ${compact ? '' : ''}
@@ -1378,6 +1534,14 @@ function vCms() {
   <div class="panel" style="margin-top:20px"><h3>已发布 / 草稿资讯</h3><div class="cms-list">${S.adminArticles.map(x => `<article><div><b>${x.top ? '【置顶】' : ''}${esc(x.title)}</b><p>${esc(x.summary || x.body || '')}</p><span class="meta">${esc(x.category)} · ${x.status === 'published' ? '已发布' : '草稿'} · ${x.views || 0} 阅读</span></div><span class="rowacts"><button class="btn ghost sm" data-art-edit="${x.id}">编辑</button><button class="btn danger sm" data-art-del="${x.id}">删除</button></span></article>`).join('') || '<div class="empty">暂无资讯</div>'}</div></div>
   </section>`;
 }
+function vGuard() {
+  const portal = S.guardPortal === 'admin' ? '管理员后台' : S.guardPortal === 'org' ? '机构工作台' : '登录后';
+  return `<section class="sec guard-panel"><span class="idx">ACCESS</span><h2>暂时无法进入该页面</h2>
+    <div class="panel guard-card"><div class="guard-icon">${ic('brief', 28)}</div>
+    <p>该区域属于${portal}。后端接口仍会独立校验权限，不会展示或保存越权数据。</p>
+    <div class="form-actions"><a class="btn" href="#/home">返回首页</a><button class="btn ghost" id="guardSwitch">切换账号</button></div>
+    </div></section>`;
+}
 const VIEWS = { home: vHome, animals: vAnimals, animal: vDetail, match: vMatch, science: vScience, article: vArticle, news: vNews, profile: vProfile, myapps: vMyApps, leads: vLeads, organimal: vOrgAnimal, orgapps: vOrgApps, review: vReview, cms: vCms, stats: vStats };
 
 /* ---------- 渲染 / 动效 ---------- */
@@ -1440,7 +1604,9 @@ function render() {
   const v = document.getElementById('view');
   v.innerHTML = S.routeLoading
     ? '<div class="boot" role="status" aria-live="polite"><div class="spin"></div><p>正在加载…</p></div>'
-    : (VIEWS[S.route] || vHome)();
+    : S.routeBlocked
+      ? vGuard()
+      : (VIEWS[S.route] || vHome)();
   v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   bind();
   initFun();
@@ -1510,6 +1676,7 @@ function bind() {
   on('[data-apply]', 'click', e => { if (needLogin()) return; const id = +e.currentTarget.dataset.apply; const a = S.all.find(x => x.id === id) || S.detail || S.match?.items.find(m => m.animal.id === id)?.animal; if (a) openApplyDialog(a); });
   on('[data-cmd]', 'click', openCmd);
   on('[data-port]', 'click', e => { const r = e.currentTarget.dataset.port; if (!S.uid) { needLogin(); return; } if (!portOk(r)) { S.moreOpen = false; openPortDialog(r); return; } S.viewRole = r; S.moreOpen = false; render(); });
+  on('#guardSwitch', 'click', () => { if (S.guardPortal) openPortDialog(S.guardPortal); else openLogin(); });
   on('[data-mmore]', 'click', () => { S.moreOpen = !S.moreOpen; render(); });
   on('[data-mclose]', 'click', () => { S.moreOpen = false; render(); });
   on('.msheet a', 'click', e => {
@@ -1546,6 +1713,8 @@ function bind() {
     else trans(ap, e.currentTarget.dataset.action);
   });
   on('[data-appdetail]', 'click', e => openOrgAppDetail(+e.currentTarget.dataset.appdetail));
+  on('[data-app-collab]', 'click', e => openCollabDialog(+e.currentTarget.dataset.appCollab, 'mine'));
+  on('[data-org-collab]', 'click', e => openCollabDialog(+e.currentTarget.dataset.orgCollab, 'org'));
   on('[data-app-withdraw]', 'click', e => { const ap = S.myapps.find(a => a.id === +e.currentTarget.dataset.appWithdraw); if (ap) openWithdrawDialog(ap); });
   on('[data-app-resubmit]', 'click', e => resubmitApp(+e.currentTarget.dataset.appResubmit));
   on('[data-decide]', 'click', e => { const r = S.reviews.find(x => x.id === +e.currentTarget.dataset.decide); const pass = e.currentTarget.dataset.pass === '1'; if (pass) decide(r, true, ''); else openReasonDialog(r); });
@@ -1566,10 +1735,18 @@ function routeHasImmediateData(r) {
 }
 async function go(r) {
   const seq = ++routeSeq;
+  const access = routeAccess(r);
   S.route = r;
   S.nopen = false;
-  S.routeLoading = !routeHasImmediateData(r);
+  S.routeBlocked = !access.ok;
+  S.guardPortal = access.portal || (access.login ? 'citizen' : '');
+  S.routeLoading = access.ok && !routeHasImmediateData(r);
   render();
+  if (!access.ok) {
+    if (access.login) openLogin();
+    else openPortDialog(access.portal);
+    return;
+  }
   try {
     const jobs = [];
     if (S.uid) jobs.push(loadNotifs().catch(() => {}));

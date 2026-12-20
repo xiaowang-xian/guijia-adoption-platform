@@ -6,6 +6,8 @@ from typing import Any
 
 from fastapi import HTTPException, status
 
+from . import collaboration_service
+
 FLOW = {
     "submitted": "first_passed",
     "first_passed": "interview",
@@ -223,6 +225,7 @@ def transition_application(
                 "UPDATE animal SET status = 'reserved' WHERE id = ?",
                 (application["animal_id"],),
             )
+            collaboration_service.ensure_agreement(db, application_id)
         elif next_status == "adopted":
             db.execute(
                 "UPDATE animal SET status = 'adopted' WHERE id = ?",

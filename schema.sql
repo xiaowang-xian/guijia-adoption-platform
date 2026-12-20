@@ -15,8 +15,42 @@ CREATE TABLE IF NOT EXISTS review_record(id INTEGER PRIMARY KEY AUTOINCREMENT, t
 CREATE TABLE IF NOT EXISTS article(id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT, title TEXT, content TEXT, top INTEGER DEFAULT 0, status TEXT DEFAULT 'published', views INTEGER DEFAULT 0, summary TEXT DEFAULT '', cover TEXT DEFAULT '', read_min INTEGER DEFAULT 5, body TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS site_content(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS notification(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, event TEXT, biz_id INTEGER, read INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS adoption_agreement(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  application_id INTEGER NOT NULL UNIQUE,
+  template_version TEXT DEFAULT 'v1',
+  content TEXT NOT NULL,
+  citizen_signature TEXT DEFAULT '',
+  org_signature TEXT DEFAULT '',
+  citizen_signed_at TEXT,
+  org_signed_at TEXT,
+  status TEXT DEFAULT 'pending',
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS application_record(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  application_id INTEGER NOT NULL,
+  type TEXT NOT NULL DEFAULT 'followup',
+  result TEXT DEFAULT '',
+  content TEXT NOT NULL,
+  staff_id TEXT DEFAULT '',
+  staff_name TEXT DEFAULT '',
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS application_message(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  application_id INTEGER NOT NULL,
+  sender_id TEXT NOT NULL,
+  sender_role TEXT NOT NULL,
+  sender_name TEXT DEFAULT '',
+  content TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS idx_animal_city_species_status ON animal(city, species, status);
 CREATE INDEX IF NOT EXISTS idx_app_user_status ON adoption_application(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_app_animal_status ON adoption_application(animal_id, status);
 CREATE INDEX IF NOT EXISTS idx_lead_city_status ON rescue_lead(city, status);
 CREATE INDEX IF NOT EXISTS idx_review_target ON review_record(target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_app_record_app ON application_record(application_id, id);
+CREATE INDEX IF NOT EXISTS idx_app_message_app ON application_message(application_id, id);

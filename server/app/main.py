@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .database import ensure_schema
-from .routers import animals, applications, auth, community, content, profiles, uploads
+from .routers import animals, applications, auth, collaboration, community, content, profiles, uploads
 
 
 @asynccontextmanager
@@ -32,6 +32,7 @@ app.include_router(auth.router)
 app.include_router(profiles.router)
 app.include_router(animals.router)
 app.include_router(applications.router)
+app.include_router(collaboration.router)
 app.include_router(community.router)
 app.include_router(content.router)
 app.include_router(uploads.router)
